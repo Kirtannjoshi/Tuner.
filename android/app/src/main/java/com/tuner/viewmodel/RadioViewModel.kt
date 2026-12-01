@@ -9,6 +9,7 @@ import com.tuner.repository.StationRepository
 import com.tuner.service.RadioService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import com.tuner.model.TVChannel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,6 +41,19 @@ class RadioViewModel @Inject constructor(
 
     private val _lastCheckedTimestamp = MutableStateFlow<String?>(null)
     val lastCheckedTimestamp: StateFlow<String?> = _lastCheckedTimestamp.asStateFlow()
+
+    enum class PlayerMode { RADIO, TV, NONE }
+    private val _playerMode = MutableStateFlow(PlayerMode.NONE)
+    val playerMode: StateFlow<PlayerMode> = _playerMode.asStateFlow()
+
+    private val _tvChannels = MutableStateFlow<List<TVChannel>>(emptyList())
+    val tvChannels: StateFlow<List<TVChannel>> = _tvChannels.asStateFlow()
+
+    private val _currentTVChannel = MutableStateFlow<TVChannel?>(null)
+    val currentTVChannel: StateFlow<TVChannel?> = _currentTVChannel.asStateFlow()
+
+    private val _isTVPlaying = MutableStateFlow(false)
+    val isTVPlaying: StateFlow<Boolean> = _isTVPlaying.asStateFlow()
 
     fun dismissUpdateDialog() { 
         _updateAvailableUrl.value = null 
@@ -167,6 +181,33 @@ class RadioViewModel @Inject constructor(
         fetchDiscover()
         setupAudioRouting()
         loadFavorites()
+        loadTVChannels()
+    }
+
+    private fun loadTVChannels() {
+        _tvChannels.value = listOf(
+            TVChannel("nasapublic", "NASA TV", "https://svs.gsfc.nasa.gov/vis/a010000/a010000/a010000/nasa-tv-media.m3u8", "https://www.nasa.gov/wp-content/uploads/2023/07/nasa-logo.png", "SCIENCE", "Live coverage of NASA missions, spacewalks, and public affairs."),
+            TVChannel("wildearth", "Nature Doc", "https://rakuten-wildearth-1-eu.rakuten.wurl.tv/playlist.m3u8", "https://upload.wikimedia.org/wikipedia/commons/e/e4/WildEarth_logo.png", "EDUCATION", "Public documentaries focusing on wildlife and nature."),
+            TVChannel("skynews", "Sky News", "https://skynews-eu.rakuten.amagi.tv/playlist.m3u8", "https://news.sky.com/logo.png", "NEWS", "Global news coverage originating from the UK."),
+            TVChannel("aljazeera", "Al Jazeera", "https://live-hls-web-aje.getaj.net/AJE/index.m3u8", "https://www.aljazeera.com/favicon.ico", "NEWS", "International news broadcasting from Doha, Qatar."),
+            TVChannel("redbull", "Red Bull TV", "https://rbmn-live.akamaized.net/hls/live/590964/Boogaloo/master.m3u8", "https://www.redbull.com/v3/resources/images/redbull-logo.png", "ENTERTAINMENT", "Action sports, music and lifestyle."),
+            TVChannel("dw", "DW News", "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8", "https://www.dw.com/resource/image/16035985/original/600/338/f6e5e8e8e8e8e8e8e8e8e8e8e8e8e8e8/dw-logo.png", "NEWS", "Global news from Germany.")
+        )
+    }
+
+    fun selectTVChannel(channel: TVChannel) {
+        // Stop radio if playing
+        if (RadioService.isPlaying.value) {
+            togglePlayPause()
+        }
+        _currentTVChannel.value = channel
+        _playerMode.value = PlayerMode.TV
+        _isTVPlaying.value = true
+    }
+
+    fun stopTV() {
+        _isTVPlaying.value = false
+        _playerMode.value = PlayerMode.NONE
     }
 
     private fun loadFavorites() {
@@ -351,6 +392,9 @@ class RadioViewModel @Inject constructor(
             return false
         }
         _currentStation.value = station
+        _playerMode.value = PlayerMode.RADIO
+        // Stop TV if playing
+        _isTVPlaying.value = false
         startDurationTracker()
         // Playback is started by MainActivity via startForegroundService with Activity context
         return true
