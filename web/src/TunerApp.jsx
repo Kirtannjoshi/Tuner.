@@ -1,164 +1,31 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect, useRef, useCallback, memo, useMemo } from "react";
 import Hls from "hls.js";
-import './index.css';
+import "./index.css";
 
-// ── Components ──────────────────────────────────────────────────────────────
-function AnimatedMesh() {
+// ── Icons (18px, stroke 1.5, currentColor) ──────────────────────────────────
+function IconRadio({ size = 18 }) {
   return (
-    <div className="mesh-container">
-      <motion.div className="mesh-blob" animate={{ x: [0, 400, 0], y: [0, 200, 0], scale: [1, 1.5, 1] }} transition={{ duration: 25, repeat: Infinity, ease: "easeInOut" }} style={{ width: 800, height: 800, left: '-20%', top: '-20%', background: 'var(--accent-primary)', opacity: 0.3 }} />
-      <motion.div className="mesh-blob" animate={{ x: [0, -300, 0], y: [0, 400, 0], scale: [1, 1.2, 1] }} transition={{ duration: 20, repeat: Infinity, ease: "easeInOut" }} style={{ width: 600, height: 600, right: '-10%', top: '20%', background: 'var(--accent-tertiary)', opacity: 0.2 }} />
-      <motion.div className="mesh-blob" animate={{ x: [0, 200, 0], y: [0, -300, 0], scale: [1, 1.4, 1] }} transition={{ duration: 30, repeat: Infinity, ease: "easeInOut" }} style={{ width: 700, height: 700, left: '30%', bottom: '-20%', background: '#9146FF', opacity: 0.2 }} />
-    </div>
-  );
-}
-
-function HeroBanner() {
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [showToast, setShowToast] = useState(false);
-
-  const handleDownload = () => {
-    setIsDownloading(true);
-    setTimeout(() => {
-      window.location.href = "/download/tuner.apk";
-      setTimeout(() => {
-        setIsDownloading(false);
-        setShowToast(true);
-        setTimeout(() => setShowToast(false), 5000);
-      }, 3000);
-    }, 150);
-  };
-
-  return (
-    <motion.div 
-      initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-      style={{
-        padding: '60px 40px', borderRadius: 32, 
-        background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-dim)',
-        marginBottom: 48, position: 'relative', overflow: 'hidden'
-      }}
-    >
-      <AnimatePresence>
-        {showToast && (
-          <motion.div
-            initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }}
-            style={{
-              position: 'absolute', top: 20, left: '50%', x: '-50%', zIndex: 10,
-              background: 'var(--accent-primary)', color: '#fff', padding: '12px 24px',
-              borderRadius: 40, fontWeight: 700, fontSize: 13, whiteSpace: 'nowrap',
-              boxShadow: '0 10px 30px rgba(236, 72, 153, 0.4)'
-            }}
-          >
-            🚀 Update Download Started!
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <div style={{ position: 'relative', zIndex: 1, maxWidth: 640 }}>
-        <h1 className="font-display hero-gradient" style={{ fontSize: 'min(9vw, 64px)', fontWeight: 900, lineHeight: 1, margin: '0 0 24px', letterSpacing: -2 }}>
-           The World in <br/> Your Pocket.
-        </h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: 18, lineHeight: 1.5, marginBottom: 32, maxWidth: 500 }}>
-           Experience high-fidelity global radio streaming, redesigned with a sober and minimalist aesthetic. Redefining how you discover sound.
-        </p>
-        <motion.button
-          onClick={handleDownload}
-          whileHover={{ scale: 1.05, boxShadow: '0 12px 40px rgba(236, 72, 153, 0.4)' }}
-          whileTap={{ scale: 0.95 }}
-          disabled={isDownloading}
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: 12, padding: '18px 32px',
-            background: isDownloading ? 'var(--bg-surface)' : 'var(--accent-primary)', 
-            borderRadius: 16, color: '#fff',
-            border: 'none', cursor: isDownloading ? 'default' : 'pointer',
-            fontWeight: 800, fontSize: 17,
-            boxShadow: isDownloading ? 'none' : '0 8px 30px rgba(236, 72, 153, 0.2)',
-            transition: 'all 0.3s'
-          }}
-        >
-          {isDownloading ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-               <div className="spinner" style={{ width: 20, height: 20, borderTopColor: '#fff' }} />
-               <span>Starting Download...</span>
-            </div>
-          ) : (
-            <>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-              Download for Android
-            </>
-          )}
-        </motion.button>
-      </div>
-      {/* Visual background element */}
-      <div style={{ position: 'absolute', right: -60, bottom: -60, fontSize: 240, rotate: '-15deg', opacity: 0.05, filter: 'blur(2px)' }}>📻</div>
-    </motion.div>
-  );
-}
-
-function EqBars({ color = "var(--accent-secondary)", size = 20 }) {
-  return (
-    <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height: size, width: size + 10 }}>
-      {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="eq-bar" style={{ background: color }} />
-      ))}
-    </div>
-  );
-}
-
-function SkeletonCard() {
-  return (
-    <div className="skeleton" style={{ padding: 16, borderRadius: 16, display: "flex", flexDirection: "column", gap: 12, height: 160 }}>
-      <div style={{ display: "flex", justifyContent: "space-between" }}>
-        <div className="skeleton" style={{ width: 64, height: 64, borderRadius: "50%" }} />
-        <div className="skeleton" style={{ width: 32, height: 32, borderRadius: "50%" }} />
-      </div>
-      <div className="skeleton" style={{ height: 16, width: '70%', borderRadius: 4, marginTop: 'auto' }} />
-      <div className="skeleton" style={{ height: 12, width: '40%', borderRadius: 4 }} />
-    </div>
-  );
-}
-
-function StationLogo({ src, name, size = 64, isPlaying = false }) {
-  const [err, setErr] = useState(false);
-  const initials = (name || "Radio").split(" ").slice(0, 2).map(w => w[0]).join("").toUpperCase();
-  const hue = (name || "").split("").reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
-
-  return (
-    <motion.div animate={{
-      boxShadow: isPlaying ? "0 4px 14px rgba(145, 70, 255, 0.4)" : "0 4px 10px rgba(0,0,0,0.3)",
-      borderColor: isPlaying ? "var(--accent-primary)" : "var(--border-light)"
-    }} style={{
-      width: size, height: size, borderRadius: size > 40 ? 16 : 10, flexShrink: 0, overflow: "hidden",
-      background: `linear-gradient(135deg, hsl(${hue}, 60%, 40%), hsl(${(hue+100)%360}, 60%, 20%))`,
-      display: "flex", alignItems: "center", justifyContent: "center",
-      border: `2px solid var(--border-light)`,
-    }}>
-      {!err && src ? (
-        <img src={src} alt={name} onError={() => setErr(true)} loading="lazy"
-          style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-      ) : (
-        <span className="font-display" style={{ fontWeight: 800, fontSize: size * 0.35, color: "#fff", letterSpacing: 1 }}>
-          {initials}
-        </span>
-      )}
-    </motion.div>
-  );
-}
-
-// ── SVGs ──
-function HeartIcon({ filled }) {
-  return (
-    <svg className="heart-icon-svg" width="24" height="24" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"
-      fill={filled ? "var(--accent-tertiary)" : "transparent"} stroke={filled ? "var(--accent-tertiary)" : "currentColor"}
-      strokeLinecap="round" strokeLinejoin="round" strokeWidth="2">
-      <path d="M11.996 21.054c-7.3-4.661-10.22-9.69-9.96-13.684.18-2.68 2.3-4.8 4.96-4.8 1.94 0 3.65 1.15 4.54 2.89.26.54 1.14.54 1.4 0 .9-1.74 2.6-2.89 4.54-2.89 2.66 0 4.78 2.12 4.96 4.8.26 3.99-2.66 9.02-9.96 13.684a.99.99 0 01-1.04 0z" />
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9" />
+      <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5" />
+      <circle cx="12" cy="12" r="2" />
+      <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5" />
+      <path d="M19.1 4.9C23 8.8 23 15.1 19.1 19" />
     </svg>
   );
 }
 
-function MicIcon() {
+function IconHeart({ filled, size = 18 }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+    </svg>
+  );
+}
+
+function IconMic({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
       <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
       <line x1="12" x2="12" y1="19" y2="22" />
@@ -166,47 +33,115 @@ function MicIcon() {
   );
 }
 
-function SearchIcon() {
+function IconSearch({ size = 16 }) {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       <circle cx="11" cy="11" r="8" />
       <line x1="21" y1="21" x2="16.65" y2="16.65" />
     </svg>
   );
 }
 
-function PlayIcon() {
-  return <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>;
+function IconPlay({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+      <path d="M7 5.25a.75.75 0 0 1 1.14-.64l11.5 6.75a.75.75 0 0 1 0 1.28l-11.5 6.75A.75.75 0 0 1 7 18.75V5.25Z" />
+    </svg>
+  );
 }
 
-function PauseIcon() {
-  return <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" /></svg>;
+function IconPause({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor">
+      <rect x="6" y="5" width="4" height="14" rx="1" />
+      <rect x="14" y="5" width="4" height="14" rx="1" />
+    </svg>
+  );
 }
 
-function VolumeHighIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>;
+function IconVolume({ level, muted, size = 18 }) {
+  if (muted || level === 0) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <line x1="22" y1="9" x2="16" y2="15" />
+        <line x1="16" y1="9" x2="22" y2="15" />
+      </svg>
+    );
+  }
+  if (level < 0.5) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      </svg>
+    );
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+    </svg>
+  );
 }
 
-function VolumeLowIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>;
+function IconCompass({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="10" />
+      <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+    </svg>
+  );
 }
 
-function VolumeMutedIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="1" x2="1" y2="23"></line></svg>;
+function IconMapPin({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+      <circle cx="12" cy="10" r="3" />
+    </svg>
+  );
 }
 
-function DiscoverIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>;
-}
-function NearbyIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>;
-}
-function LibraryIcon() {
-  return <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>;
+function IconLibrary({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z" />
+    </svg>
+  );
 }
 
+function IconDownload({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+      <polyline points="7 10 12 15 17 10" />
+      <line x1="12" y1="15" x2="12" y2="3" />
+    </svg>
+  );
+}
+
+function IconChevronDown({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <polyline points="6 9 12 15 18 9" />
+    </svg>
+  );
+}
+
+function IconPanel({ size = 18 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <line x1="15" y1="3" x2="15" y2="21" />
+    </svg>
+  );
+}
+
+// ── Constants ───────────────────────────────────────────────────────────────
 const GENRES = [
-  { label: "Top Global", tag: "top" },
+  { label: "Top global", tag: "top" },
   { label: "Pop", tag: "pop" },
   { label: "Rock", tag: "rock" },
   { label: "Jazz", tag: "jazz" },
@@ -218,27 +153,339 @@ const GENRES = [
 ];
 
 const NETWORKS = [
-  { label: "BBC Radio", term: "BBC", color: "linear-gradient(135deg, #FF0000, #990000)", tag: "bbc", shadow: "rgba(255,0,0,0.4)" },
-  { label: "Capital FM", term: "Capital FM", color: "linear-gradient(135deg, #0055FF, #002299)", tag: "capital", shadow: "rgba(0,85,255,0.4)" },
-  { label: "Heart UK", term: "Heart", color: "linear-gradient(135deg, #FF0055, #990033)", tag: "heart", shadow: "rgba(255,0,85,0.4)" },
-  { label: "NPR Networks", term: "NPR", color: "linear-gradient(135deg, #111111, #333333)", tag: "npr", shadow: "rgba(0,0,0,0.6)" },
-  { label: "KISS", term: "KISS", color: "linear-gradient(135deg, #AABB00, #669900)", tag: "kiss", shadow: "rgba(170,187,0,0.4)" },
+  { label: "BBC Radio", term: "BBC", tag: "bbc" },
+  { label: "Capital FM", term: "Capital FM", tag: "capital" },
+  { label: "Heart UK", term: "Heart", tag: "heart" },
+  { label: "NPR", term: "NPR", tag: "npr" },
+  { label: "KISS", term: "KISS", tag: "kiss" },
 ];
 
-function countryFlag(code) {
-  if (!code || code.length !== 2) return "🌐";
-  return String.fromCodePoint(...[...code.toUpperCase()].map(c => 0x1F1E6 + c.charCodeAt(0) - 65));
+function formatDuration(seconds) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
 }
 
-const containerVariant = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.04 } }
-};
-const itemVariant = {
-  hidden: { opacity: 0, y: 15, scale: 0.95 },
-  show: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 300, damping: 24 } },
-  exit: { opacity: 0, scale: 0.9, transition: { duration: 0.15 } }
-};
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.innerWidth >= 900 : true
+  );
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 900px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return isDesktop;
+}
+
+// ── Isolated Session Timer (prevents parent grid re-renders every second) ────
+function useSessionTimer(isPlaying, stationId) {
+  const [timer, setTimer] = useState({ id: stationId, count: 0 });
+  useEffect(() => {
+    if (!isPlaying) return;
+    const id = setInterval(() => {
+      setTimer((prev) =>
+        prev.id === stationId
+          ? { id: stationId, count: prev.count + 1 }
+          : { id: stationId, count: 1 }
+      );
+    }, 1000);
+    return () => clearInterval(id);
+  }, [isPlaying, stationId]);
+  return timer.id === stationId ? timer.count : 0;
+}
+
+// ── Subcomponents ───────────────────────────────────────────────────────────
+function EqBars() {
+  return (
+    <div style={{ display: "flex", alignItems: "flex-end", gap: 3, height: 16 }} aria-hidden="true">
+      <div className="eq-bar" />
+      <div className="eq-bar" />
+      <div className="eq-bar" />
+      <div className="eq-bar" />
+    </div>
+  );
+}
+
+const StationLogo = memo(function StationLogo({ src, name, size = 56, isPlaying = false }) {
+  const [failedSrc, setFailedSrc] = useState(null);
+  const err = failedSrc === src;
+  const initials = useMemo(
+    () => (name || "R").split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase(),
+    [name]
+  );
+
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size >= 64 ? 10 : 8,
+        flexShrink: 0,
+        overflow: "hidden",
+        background: "var(--bg-raised)",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        border: isPlaying ? "1px solid var(--accent-primary)" : "1px solid var(--hairline)",
+      }}
+    >
+      {!err && src ? (
+        <img
+          src={src}
+          alt={name}
+          onError={() => setFailedSrc(src)}
+          loading="lazy"
+          decoding="async"
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+      ) : (
+        <span className="font-mono" style={{ fontWeight: 500, fontSize: Math.max(12, Math.round(size * 0.3)), color: "var(--text-secondary)" }}>
+          {initials}
+        </span>
+      )}
+    </div>
+  );
+});
+
+function SkeletonCard() {
+  return (
+    <div className="card-surface" style={{ padding: 16, display: "flex", flexDirection: "column", gap: 12, height: 152 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div className="skeleton" style={{ width: 48, height: 48, borderRadius: 8 }} />
+        <div className="skeleton" style={{ width: 24, height: 24, borderRadius: 6 }} />
+      </div>
+      <div className="skeleton" style={{ height: 16, width: "72%", borderRadius: 4, marginTop: "auto" }} />
+      <div className="skeleton" style={{ height: 12, width: "44%", borderRadius: 4 }} />
+    </div>
+  );
+}
+
+const StationCard = memo(function StationCard({ station: s, isPlaying, isFav, onPlay, onFav }) {
+  const firstTag = s.tags ? s.tags.split(",")[0]?.trim() : "";
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onPlay(s)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onPlay(s);
+        }
+      }}
+      className={`card-surface ${isPlaying ? "is-playing" : ""}`}
+      style={{
+        padding: 16,
+        cursor: "pointer",
+        display: "flex",
+        flexDirection: "column",
+        gap: 12,
+        minHeight: 152,
+      }}
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+        <StationLogo src={s.favicon} name={s.name} size={48} isPlaying={isPlaying} />
+        <button
+          type="button"
+          className={`heart-btn ${isFav ? "active" : ""}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onFav(s, e);
+          }}
+          aria-label={isFav ? `Remove ${s.name} from library` : `Save ${s.name} to library`}
+        >
+          <IconHeart filled={isFav} size={18} />
+        </button>
+      </div>
+
+      <div style={{ marginTop: "auto", minWidth: 0 }}>
+        <h3
+          style={{
+            fontSize: 15,
+            fontWeight: 500,
+            color: "var(--text-primary)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+            marginBottom: 4,
+          }}
+        >
+          {s.name}
+        </h3>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--text-muted)" }}>
+          {isPlaying && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--accent-primary)", fontWeight: 500 }}>
+              <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent-primary)" }} />
+              Live
+            </span>
+          )}
+          <span className="font-mono" style={{ fontSize: 12 }}>
+            {s.countrycode || "INTL"}
+          </span>
+          {firstTag && (
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textTransform: "capitalize" }}>
+              {firstTag}
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+});
+
+function HeroBanner({ onBrowse, onAbout }) {
+  const [isDownloading, setIsDownloading] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+
+  const handleDownload = () => {
+    setIsDownloading(true);
+    setTimeout(() => {
+      window.location.href = "/download/tuner.apk";
+      setTimeout(() => {
+        setIsDownloading(false);
+        setShowToast(true);
+        setTimeout(() => setShowToast(false), 4500);
+      }, 1500);
+    }, 150);
+  };
+
+  return (
+    <section
+      className="hero-banner"
+      style={{
+        padding: "32px",
+        borderRadius: 16,
+        background: "var(--bg-surface)",
+        border: "1px solid var(--hairline)",
+        marginBottom: 32,
+        position: "relative",
+        display: "flex",
+        flexWrap: "wrap",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: 24,
+      }}
+    >
+      {showToast && (
+        <div
+          style={{
+            position: "absolute",
+            top: 16,
+            right: 16,
+            zIndex: 10,
+            background: "var(--bg-raised)",
+            border: "1px solid var(--hairline-strong)",
+            color: "var(--text-primary)",
+            padding: "8px 16px",
+            borderRadius: 8,
+            fontSize: 13,
+            fontWeight: 500,
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+          }}
+        >
+          <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--positive)" }} />
+          Android APK download started
+        </div>
+      )}
+
+      <div style={{ maxWidth: 540, flex: "1 1 320px" }}>
+        <h1
+          style={{
+            fontSize: "clamp(28px, 4vw, 40px)",
+            fontWeight: 500,
+            lineHeight: 1.12,
+            letterSpacing: "-0.02em",
+            color: "var(--text-primary)",
+            marginBottom: 12,
+          }}
+        >
+          Global radio, live in one place
+        </h1>
+        <p style={{ color: "var(--text-secondary)", fontSize: 15, lineHeight: 1.55, marginBottom: 24, maxWidth: "36rem" }}>
+          Stream AM, FM, and internet broadcasts from 40,000+ public stations across web and Android without accounts or clutter.
+        </p>
+        <div className="hero-actions" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={isDownloading}
+            className="btn-primary"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              height: 44,
+              padding: "0 20px",
+              fontSize: 14,
+              opacity: isDownloading ? 0.7 : 1,
+            }}
+          >
+            {isDownloading ? (
+              <>
+                <div className="spinner" style={{ width: 16, height: 16, borderTopColor: "var(--bg-deepest)" }} />
+                <span>Starting download</span>
+              </>
+            ) : (
+              <>
+                <IconDownload size={16} />
+                <span>Download Android APK</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onAbout}
+            className="btn-secondary"
+            style={{ height: 44, padding: "0 16px", fontSize: 14 }}
+          >
+            Architecture
+          </button>
+        </div>
+      </div>
+
+      {/* Studio Receiver Spec Card (Moment) */}
+      <div
+        style={{
+          flex: "0 1 260px",
+          background: "var(--bg-deepest)",
+          border: "1px solid var(--hairline)",
+          borderRadius: 12,
+          padding: 16,
+          display: "flex",
+          flexDirection: "column",
+          gap: 12,
+        }}
+      >
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <span style={{ fontSize: 12, color: "var(--text-muted)" }}>Directory</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)" }}>
+            <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent-primary)" }} />
+            Online
+          </span>
+        </div>
+        <div className="font-mono tabular-nums" style={{ fontSize: 28, fontWeight: 500, lineHeight: 1, color: "var(--text-primary)" }}>
+          40,000+
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "var(--text-muted)", borderTop: "1px solid var(--hairline)", paddingTop: 12 }}>
+          <span>AAC / MP3 / HLS</span>
+          <button
+            type="button"
+            onClick={onBrowse}
+            style={{ background: "none", border: "none", color: "var(--accent-primary)", fontSize: 12, fontWeight: 500, cursor: "pointer" }}
+          >
+            Browse feed
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  MAIN APP
@@ -255,38 +502,44 @@ export default function TunerApp() {
   const [muted, setMuted] = useState(false);
   const [loadingStation, setLoadingStation] = useState(false);
   const [errorStatus, setErrorStatus] = useState("");
-  const [tab, setTab] = useState("discover"); 
+  const [tab, setTab] = useState("discover");
   const [userCountry, setUserCountry] = useState(null);
   const [listening, setListening] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [favorites, setFavorites] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("tuner_favs") || "[]"); } catch { return []; }
+    try {
+      return JSON.parse(localStorage.getItem("tuner_favs") || "[]");
+    } catch {
+      return [];
+    }
   });
-  const [sessionDuration, setSessionDuration] = useState(0);
-  const [ambientImg, setAmbientImg] = useState(null);
   const [isPlayerOpen, setPlayerOpen] = useState(false);
-  const [isPerformanceMode, setPerformanceMode] = useState(false);
+  const [isPlayerSidebarOpen, setPlayerSidebarOpen] = useState(true);
+
+  const isDesktop = useIsDesktop();
+  const sessionDuration = useSessionTimer(isPlaying, current?.stationuuid);
 
   const audioRef = useRef(null);
   const hlsRef = useRef(null);
-  
+  const gridRef = useRef(null);
+
   const isTypingSearch = query !== debouncedQuery;
 
   // Audio setup
   useEffect(() => {
     const audio = new Audio();
-    audio.volume = volume;
     audioRef.current = audio;
-    
-    // REMOVED crossOrigin="anonymous" and AudioContext DSP mapping.
-    // Browsers strictly block cross-origin requests required by Web Audio nodes from 3rd-party broadcast servers.
-    // Retaining native playback ensures 100% station compatibility across the directory while preventing "Silent output" CORS blocks.
 
-    const playHandler = () => { setIsPlaying(true); setLoadingStation(false); setErrorStatus(""); };
+    const playHandler = () => {
+      setIsPlaying(true);
+      setLoadingStation(false);
+      setErrorStatus("");
+    };
     const waitHandler = () => setLoadingStation(true);
-    const errHandler = () => { 
-        setLoadingStation(false); setIsPlaying(false); 
-        setErrorStatus("Stream offline or unsupported");
+    const errHandler = () => {
+      setLoadingStation(false);
+      setIsPlaying(false);
+      setErrorStatus("Stream offline");
     };
 
     audio.addEventListener("playing", playHandler);
@@ -300,638 +553,943 @@ export default function TunerApp() {
       audio.removeEventListener("playing", playHandler);
       audio.removeEventListener("waiting", waitHandler);
       audio.removeEventListener("error", errHandler);
+      audio.removeEventListener("stalled", waitHandler);
     };
   }, []);
 
-  // Session Duration Tracker
   useEffect(() => {
-    let interval = null;
-    if (isPlaying) {
-      interval = setInterval(() => {
-        setSessionDuration(prev => prev + 1);
-      }, 1000);
-    } else {
-      clearInterval(interval);
+    if (audioRef.current) {
+      audioRef.current.volume = muted ? 0 : volume;
     }
-    return () => clearInterval(interval);
-  }, [isPlaying]);
-
-  // Ambient Img Transition
-  useEffect(() => {
-    if (current?.favicon) {
-      setAmbientImg(current.favicon);
-    }
-  }, [current]);
-
-  useEffect(() => {
-    if (audioRef.current) { audioRef.current.volume = muted ? 0 : volume; }
   }, [volume, muted]);
 
   useEffect(() => {
     fetch("https://get.geojs.io/v1/ip/geo.json")
-      .then(r => r.json())
-      .then(d => { if (d.country_code) setUserCountry(d.country_code); })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.country_code) setUserCountry(d.country_code);
+      })
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    const handler = setTimeout(() => { setDebouncedQuery(query); }, 600);
+    const handler = setTimeout(() => setDebouncedQuery(query), 450);
     return () => clearTimeout(handler);
   }, [query]);
 
-  const fetchStations = useCallback(async (g, isNearby = false, globalSearchText = null) => {
-    setLoading(true);
+  useEffect(() => {
+    let cancelled = false;
     const BASE = "https://de1.api.radio-browser.info/json/stations";
     let url = "";
 
-    if (globalSearchText && globalSearchText.length >= 3) {
-      url = `${BASE}/byname/${encodeURIComponent(globalSearchText)}?hidebroken=true&limit=80&order=clickcount&reverse=true`;
-      setTab("search");
-    } else if (isNearby && userCountry) {
-      url = `${BASE}/bycountrycodeexact/${encodeURIComponent(userCountry)}?hidebroken=true&limit=60&order=clickcount&reverse=true`;
-    } else {
-      if (g === "top") url = `${BASE}/topvote/80`;
-      else url = `${BASE}/bytagexact/${encodeURIComponent(g)}?hidebroken=true&limit=80&order=clickcount&reverse=true`;
-    }
-
-    try {
-      const res = await fetch(url, { headers: { "User-Agent": "TunerApp/1.0" } });
-      const data = await res.json();
-      setStations(data.filter(s => s.url_resolved && s.name));
-    } catch {}
-    setLoading(false);
-  }, [userCountry]);
-
-  useEffect(() => {
     if (debouncedQuery.length >= 3) {
-       fetchStations(null, false, debouncedQuery);
-    }
-    else if (tab === "nearby" && userCountry) fetchStations(null, true, null);
-    else if (tab === "discover") fetchStations(genre, false, null);
-  }, [tab, genre, userCountry, debouncedQuery, fetchStations]);
-
-  useEffect(() => {
-    if (query === "" && tab === "search") {
-      setTab("discover");
-    }
-  }, [query, tab]);
-
-  const playStation = useCallback((station) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    setLoadingStation(true);
-    setErrorStatus("");
-
-    if (current?.stationuuid === station.stationuuid && isPlaying) {
-      audio.pause(); setIsPlaying(false); setLoadingStation(false);
+      url = `${BASE}/byname/${encodeURIComponent(debouncedQuery)}?hidebroken=true&limit=80&order=clickcount&reverse=true`;
+    } else if (tab === "nearby" && userCountry) {
+      url = `${BASE}/bycountrycodeexact/${encodeURIComponent(userCountry)}?hidebroken=true&limit=60&order=clickcount&reverse=true`;
+    } else if (tab === "discover") {
+      url =
+        genre === "top"
+          ? `${BASE}/topvote/80`
+          : `${BASE}/bytagexact/${encodeURIComponent(genre)}?hidebroken=true&limit=80&order=clickcount&reverse=true`;
+    } else {
       return;
     }
-    
-    if (hlsRef.current) {
+
+    (async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(url, { headers: { "User-Agent": "TunerApp/1.0" } });
+        const data = await res.json();
+        if (!cancelled) {
+          setStations(data.filter((s) => s.url_resolved && s.name));
+        }
+      } catch (err) {
+        if (!cancelled) console.error("Failed to fetch stations", err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, genre, userCountry, debouncedQuery]);
+
+  const playStation = useCallback(
+    (station) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      setLoadingStation(true);
+      setErrorStatus("");
+
+      if (current?.stationuuid === station.stationuuid && isPlaying) {
+        audio.pause();
+        setIsPlaying(false);
+        setLoadingStation(false);
+        return;
+      }
+
+      if (hlsRef.current) {
         hlsRef.current.destroy();
         hlsRef.current = null;
-    }
+      }
 
-    audio.pause();
-    const url = station.url_resolved || station.url;
+      audio.pause();
+      const url = station.url_resolved || station.url;
 
-    if (url.includes(".m3u8") && Hls.isSupported()) {
+      if (url.includes(".m3u8") && Hls.isSupported()) {
         const hls = new Hls({ debug: false });
         hls.loadSource(url);
         hls.attachMedia(audio);
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            const playPromise = audio.play();
-            if (playPromise !== undefined) playPromise.catch(() => {
-                setLoadingStation(false); setErrorStatus("Offline Stream");
+          const p = audio.play();
+          if (p !== undefined) {
+            p.catch(() => {
+              setLoadingStation(false);
+              setErrorStatus("Offline stream");
             });
+          }
         });
         hls.on(Hls.Events.ERROR, () => {
-            setLoadingStation(false); setErrorStatus("HLS Protocol Error");
+          setLoadingStation(false);
+          setErrorStatus("HLS stream error");
         });
         hlsRef.current = hls;
-    } else {
+      } else {
         audio.src = url;
         audio.load();
-        const playPromise = audio.play();
-        if (playPromise !== undefined) playPromise.catch(() => {
-            setLoadingStation(false); setErrorStatus("Offline Stream");
-        });
-    }
+        const p = audio.play();
+        if (p !== undefined) {
+          p.catch(() => {
+            setLoadingStation(false);
+            setErrorStatus("Offline stream");
+          });
+        }
+      }
 
-    setCurrent(station);
-  }, [current, isPlaying]);
+      setCurrent(station);
+    },
+    [current, isPlaying]
+  );
+
+  const togglePlayPause = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (isPlaying) {
+      audio.pause();
+      setIsPlaying(false);
+    } else {
+      audio.play().catch(() => setErrorStatus("Offline stream"));
+    }
+  }, [isPlaying]);
 
   const toggleFav = useCallback((station, e) => {
     e?.stopPropagation();
-    setFavorites(prev => {
-      const exists = prev.find(s => s.stationuuid === station.stationuuid);
-      const next = exists ? prev.filter(s => s.stationuuid !== station.stationuuid) : [station, ...prev];
+    setFavorites((prev) => {
+      const exists = prev.some((s) => s.stationuuid === station.stationuuid);
+      const next = exists ? prev.filter((s) => s.stationuuid !== station.stationuuid) : [station, ...prev];
       localStorage.setItem("tuner_favs", JSON.stringify(next));
       return next;
     });
   }, []);
 
+  const favIds = useMemo(() => new Set(favorites.map((f) => f.stationuuid)), [favorites]);
+
   const startVoiceSearch = useCallback(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { alert("Voice search is not supported in your browser."); return; }
+    if (!SpeechRecognition) return;
     const recognition = new SpeechRecognition();
-    recognition.lang = 'en-US';
+    recognition.lang = "en-US";
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
     recognition.onstart = () => setListening(true);
-    recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
-      setQuery(transcript);
-    };
+    recognition.onresult = (event) => setQuery(event.results[0][0].transcript);
     recognition.onerror = () => setListening(false);
     recognition.onend = () => setListening(false);
     recognition.start();
   }, []);
 
-  const isFav = (s) => favorites.some(f => f.stationuuid === s.stationuuid);
-
   let displayList = tab === "favorites" ? favorites : stations;
   if (query && tab === "favorites") {
     const q = query.toLowerCase();
-    displayList = displayList.filter(s => s.name.toLowerCase().includes(q) || (s.tags || "").toLowerCase().includes(q));
+    displayList = displayList.filter(
+      (s) => s.name.toLowerCase().includes(q) || (s.tags || "").toLowerCase().includes(q)
+    );
   }
 
+  const pageTitle =
+    tab === "favorites"
+      ? "Library"
+      : tab === "nearby"
+      ? `Nearby (${userCountry || "Local"})`
+      : tab === "search" || query
+      ? "Search results"
+      : "Discover";
+
+  const mainBottomPadding = current ? (isDesktop ? 96 : 148) : isDesktop ? 32 : 84;
+
   return (
-    <div style={{ display: 'flex', height: '100vh', width: '100vw', background: 'var(--bg-base)', overflow: 'hidden' }}>
-      
-      {/* ── INNOVATIVE BACKGROUNDS ── */}
-      {!isPerformanceMode && <AnimatedMesh />}
-      
-      <AnimatePresence mode="wait">
-        {ambientImg && !isPerformanceMode && (
-          <motion.div 
-            key={ambientImg}
-            initial={{ opacity: 0 }} 
-            animate={{ opacity: 1 }} 
-            exit={{ opacity: 0 }}
-            transition={{ duration: 1.5 }}
-            className="ambient-bg"
-          >
-            <img src={ambientImg} alt="" />
-            <div className="ambient-overlay" style={{ background: isPlayerOpen ? 'radial-gradient(circle at center, transparent 0%, var(--bg-base) 100%)' : 'radial-gradient(circle at center, transparent 0%, var(--bg-base) 85%)' }} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ── NOW PLAYING OVERLAY (MOBILE-LIKE 70% ALIGNMENT) ── */}
-      <AnimatePresence>
-        {isPlayerOpen && current && (
-          <motion.div 
-            initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }}
-            transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            style={{
-              position: 'fixed', inset: 0, zIndex: 1000, background: 'var(--bg-base)',
-              display: 'flex', flexDirection: 'column', padding: '16px 32px'
-            }}
-          >
-            {/* Ambient Shadow Overlay for immersion */}
-            <div className="ambient-overlay" style={{ opacity: 0.6 }} />
-
-            <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column', maxWidth: 460, margin: '0 auto', width: '100%' }}>
-              {/* Header Chevron */}
-              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
-                 <button onClick={() => setPlayerOpen(false)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', padding: 12 }}>
-                    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
-                 </button>
+    <div style={{ display: "flex", height: "100dvh", width: "100vw", background: "var(--bg-base)", overflow: "hidden" }}>
+      {/* ── FULLSCREEN PLAYER OVERLAY ────────────────────────────────────────── */}
+      {isPlayerOpen && current && (
+        <div className="player-overlay-container">
+            <div className="player-main">
+              <div style={{ position: "absolute", top: 20, left: 20, zIndex: 10 }}>
+                <button
+                  type="button"
+                  onClick={() => setPlayerOpen(false)}
+                  aria-label="Minimize player"
+                  style={{
+                    background: "var(--bg-surface)",
+                    border: "1px solid var(--hairline)",
+                    borderRadius: 8,
+                    cursor: "pointer",
+                    color: "var(--text-secondary)",
+                    padding: 8,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <IconChevronDown size={20} />
+                </button>
               </div>
 
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
-                <motion.div 
-                   className={isPlaying ? "breathing" : ""}
-                   style={{ 
-                     width: '100%', aspectRatio: '1/1', background: 'var(--bg-elevated)', borderRadius: 32, 
-                     overflow: 'hidden', boxShadow: '0 24px 60px rgba(0,0,0,0.5)', marginBottom: 40,
-                     border: '1px solid var(--border-dim)'
-                   }}
+              <button
+                type="button"
+                className="chat-toggle-btn"
+                onClick={() => setPlayerSidebarOpen((v) => !v)}
+                title="Toggle station panel"
+                aria-label="Toggle station panel"
+              >
+                <IconPanel size={18} />
+              </button>
+
+              <div
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "center",
+                  alignItems: "center",
+                  width: "100%",
+                  maxWidth: 400,
+                  margin: "0 auto",
+                  padding: "24px",
+                }}
+              >
+                <div
+                  style={{
+                    width: "min(68vw, 280px)",
+                    aspectRatio: "1 / 1",
+                    background: "var(--bg-surface)",
+                    borderRadius: 16,
+                    overflow: "hidden",
+                    marginBottom: 24,
+                    border: "1px solid var(--hairline)",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
                 >
-                   <img src={current.favicon} alt={current.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                </motion.div>
-
-                <div style={{ width: '100%', textAlign: 'center', marginBottom: 40 }}>
-                   <h1 className="font-display" style={{ fontSize: 32, fontWeight: 800, color: 'var(--text-primary)', marginBottom: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {current.name}
-                   </h1>
-                   <p style={{ color: 'var(--accent-primary)', fontWeight: 800, fontSize: 13, letterSpacing: 1 }}>
-                     {isPlaying ? "● LIVE STREAMING" : "PAUSED"}
-                   </p>
+                  {current.favicon ? (
+                    <img src={current.favicon} alt={current.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+                  ) : (
+                    <span className="font-mono" style={{ fontSize: 40, color: "var(--text-muted)" }}>
+                      {current.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
                 </div>
 
-                {/* Integrated Session Tracker */}
-                <div style={{ width: '100%', marginBottom: 48 }}>
-                   <div style={{ height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2, marginBottom: 12, position: 'relative', overflow: 'hidden' }}>
-                      <div style={{ position: 'absolute', inset: 0, background: 'var(--accent-primary)', width: `${(sessionDuration % 60) * (100/60)}%`, borderRadius: 2, boxShadow: '0 0 10px var(--accent-primary)' }} />
-                   </div>
-                   <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-secondary)', fontSize: 12, fontWeight: 600 }}>
-                      <span>{Math.floor(sessionDuration/60)}:{(sessionDuration%60).toString().padStart(2,'0')}</span>
-                      <span>{countryFlag(current.countrycode)} {current.country || "GLOBAL"}</span>
-                   </div>
-                </div>
-
-                {/* Minimalist Big Play Button */}
-                <div style={{ display: 'flex', justifyContent: 'center', gap: 32, alignItems: 'center' }}>
-                  <button onClick={(e) => toggleFav(current, e)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: isFav(current) ? 'var(--accent-tertiary)' : 'var(--text-secondary)' }}>
-                     <HeartIcon filled={isFav(current)} />
-                  </button>
-                  <motion.button 
-                    whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                    onClick={() => {
-                      const audio = audioRef.current;
-                      if (!audio) return;
-                      if (isPlaying) { audio.pause(); setIsPlaying(false); }
-                      else { audio.play(); }
-                    }}
+                <div style={{ width: "100%", textAlign: "center", marginBottom: 20 }}>
+                  <h1
                     style={{
-                      width: 80, height: 80, borderRadius: '50%', background: 'var(--text-primary)', color: 'var(--bg-base)',
-                      border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                      boxShadow: '0 12px 30px rgba(255,255,255,0.2)'
+                      fontSize: isDesktop ? 28 : 22,
+                      fontWeight: 500,
+                      color: "var(--text-primary)",
+                      marginBottom: 8,
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
                     }}
                   >
-                    {isPlaying ? <PauseIcon /> : <PlayIcon />}
-                  </motion.button>
-                  <button style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-                     <NearbyIcon />
+                    {current.name}
+                  </h1>
+                  <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text-secondary)" }}>
+                    {isPlaying && (
+                      <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent-primary)" }} />
+                    )}
+                    <span>{loadingStation ? "Buffering" : isPlaying ? "Live" : "Paused"}</span>
+                    <span style={{ color: "var(--text-muted)" }}>·</span>
+                    <span className="font-mono tabular-nums">{formatDuration(sessionDuration)}</span>
+                    <span style={{ color: "var(--text-muted)" }}>·</span>
+                    <span className="font-mono">{current.countrycode || "INTL"}</span>
+                  </div>
+                </div>
+
+                {/* Progress Bar (60s cycle indicator) */}
+                <div style={{ width: "100%", marginBottom: 24 }}>
+                  <div style={{ height: 3, background: "var(--bg-raised)", borderRadius: 2, overflow: "hidden" }}>
+                    <div
+                      style={{
+                        height: "100%",
+                        background: "var(--accent-primary)",
+                        width: `${(sessionDuration % 60) * (100 / 60)}%`,
+                        transition: "width 1s linear",
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Controls */}
+                <div style={{ display: "flex", justifyContent: "center", gap: 24, alignItems: "center" }}>
+                  <button
+                    type="button"
+                    className={`heart-btn ${favIds.has(current.stationuuid) ? "active" : ""}`}
+                    onClick={(e) => toggleFav(current, e)}
+                    aria-label="Toggle favorite"
+                  >
+                    <IconHeart filled={favIds.has(current.stationuuid)} size={20} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={togglePlayPause}
+                    className="btn-primary"
+                    aria-label={isPlaying ? "Pause" : "Play"}
+                    style={{
+                      width: 56,
+                      height: 56,
+                      borderRadius: "50%",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    {loadingStation ? (
+                      <div className="spinner" style={{ borderTopColor: "var(--bg-deepest)" }} />
+                    ) : isPlaying ? (
+                      <IconPause size={20} />
+                    ) : (
+                      <IconPlay size={20} />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMuted((m) => !m)}
+                    aria-label={muted ? "Unmute" : "Mute"}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      cursor: "pointer",
+                      color: "var(--text-secondary)",
+                      padding: 6,
+                      display: "flex",
+                    }}
+                  >
+                    <IconVolume level={volume} muted={muted} size={20} />
                   </button>
                 </div>
               </div>
-              <div style={{ height: 60 }} />
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      
-      {/* ── ABOUT MODAL ── */}
-      <AnimatePresence>
-        {showAbout && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            style={{
-              position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', backdropFilter: 'blur(8px)',
-              zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24
-            }}
-            onClick={() => setShowAbout(false)}
-          >
-            <motion.div 
-              initial={{ scale: 0.9, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 30 }}
-              transition={{ type: "spring", stiffness: 400, damping: 25 }}
-              style={{
-                background: 'var(--bg-elevated)', border: '1px solid var(--border-light)',
-                borderRadius: 24, padding: 40, maxWidth: 500, boxShadow: '0 20px 40px rgba(0,0,0,0.5)'
-              }}
-              onClick={e => e.stopPropagation()}
-            >
-              <h2 className="font-display" style={{ fontSize: 24, marginBottom: 12 }}>Tuner Architecture</h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: 14, lineHeight: 1.6, marginBottom: 16 }}>
-                A high-fidelity streaming engine aggregating over 40,000 global stations for a borderless listening experience. Bridging global cultures through sound.
-              </p>
-              <div style={{ background: 'rgba(236,72,153,0.05)', border: '1px solid rgba(236,72,153,0.1)', padding: 16, borderRadius: 12, marginBottom: 24 }}>
-                <p style={{ color: 'var(--text-primary)', margin: 0, fontSize: 13, lineHeight: 1.5 }}>
-                  <strong>Disclaimer</strong><br/>
-                  Tuner leverages the Radio-Browser API to provide a free gateway to public broadcasts. We do not host or own any content.
-                </p>
+
+            {isPlayerSidebarOpen && (
+              <div className="player-sidebar">
+                <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 16 }}>
+                  <div style={{ borderBottom: "1px solid var(--hairline)", paddingBottom: 12 }}>
+                    <h3 style={{ fontSize: 15, fontWeight: 500, color: "var(--text-primary)" }}>Station details</h3>
+                  </div>
+
+                  <div style={{ background: "var(--bg-surface)", border: "1px solid var(--hairline)", borderRadius: 12, padding: 16 }}>
+                    <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5, marginBottom: 12 }}>
+                      Broadcasting from {current.country || "International"}.
+                    </p>
+                    <div style={{ display: "flex", gap: 16, fontSize: 12, color: "var(--text-muted)" }} className="font-mono tabular-nums">
+                      <span>{current.codec || "MP3"}</span>
+                      <span>{current.bitrate || 128} kbps</span>
+                    </div>
+                  </div>
+
+                  <p style={{ fontSize: 13, fontWeight: 500, color: "var(--text-secondary)", marginTop: 4 }}>Up next</p>
+
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    {displayList
+                      .filter((s) => s.stationuuid !== current.stationuuid)
+                      .slice(0, 15)
+                      .map((s) => (
+                        <div
+                          key={s.stationuuid}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => playStation(s)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              playStation(s);
+                            }
+                          }}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 12,
+                            padding: 8,
+                            borderRadius: 8,
+                            cursor: "pointer",
+                            transition: "background-color 150ms var(--ease-out)",
+                          }}
+                          onMouseEnter={(e) => (e.currentTarget.style.background = "var(--bg-surface)")}
+                          onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                        >
+                          <StationLogo src={s.favicon} name={s.name} size={40} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <p style={{ fontSize: 14, fontWeight: 500, color: "var(--text-primary)", whiteSpace: "nowrap", textOverflow: "ellipsis", overflow: "hidden" }}>
+                              {s.name}
+                            </p>
+                            <p style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                              {s.tags?.split(",")[0]?.trim() || "Radio"}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            className={`heart-btn ${favIds.has(s.stationuuid) ? "active" : ""}`}
+                            onClick={(e) => toggleFav(s, e)}
+                            aria-label="Toggle favorite"
+                          >
+                            <IconHeart filled={favIds.has(s.stationuuid)} size={16} />
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </div>
               </div>
-              <motion.button 
-                whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-                onClick={() => setShowAbout(false)}
-                style={{
-                  width: '100%', padding: '14px 0', borderRadius: 12, border: 'none', background: 'var(--accent-primary)',
-                  color: '#fff', fontSize: 16, fontWeight: 600, cursor: 'pointer'
-                }}
-              >
-                Acknowledge & Close
-              </motion.button>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* ── SIDEBAR ────────────────────────────────────────────────────────── */}
-      <aside style={{
-        width: 'var(--sidebar-width)', background: 'var(--bg-base)', borderRight: '1px solid var(--border-dim)',
-        display: 'flex', flexDirection: 'column', padding: '24px 16px', zIndex: 10, flexShrink: 0,
-        height: '100vh', overflowY: 'auto'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', marginBottom: 40, padding: '0 8px' }}>
-          <img src="/logo.svg" alt="Tuner Logo" style={{ height: 46, width: 'auto', objectFit: 'contain' }} />
+            )}
         </div>
+      )}
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 32 }}>
-          <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 1.5, marginLeft: 8, marginBottom: 8 }}>Menu</p>
-          {[
-            { id: "discover", icon: <DiscoverIcon/>, label: "Discover" },
-            { id: "nearby", icon: <NearbyIcon/>, label: "Nearby Region" },
-            { id: "favorites", icon: <LibraryIcon/>, label: "Your Library" },
-          ].map(t => (
-            <button key={t.id} onClick={() => { setTab(t.id); setQuery(""); }}
-              className={`sidebar-link ${tab === t.id && !query ? "active" : ""}`}
+      {/* ── ABOUT MODAL ──────────────────────────────────────────────────────── */}
+      {showAbout && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 15, 16, 0.78)",
+            zIndex: 9999,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 20,
+          }}
+          onClick={() => setShowAbout(false)}
+        >
+          <div
+            style={{
+              background: "var(--bg-surface)",
+              border: "1px solid var(--hairline-strong)",
+              borderRadius: 16,
+              padding: 24,
+              maxWidth: 440,
+              width: "100%",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 style={{ fontSize: 20, fontWeight: 500, marginBottom: 12, color: "var(--text-primary)" }}>
+              Tuner architecture
+            </h2>
+            <p style={{ color: "var(--text-secondary)", fontSize: 14, lineHeight: 1.55, marginBottom: 16 }}>
+              Tuner aggregates 40,000+ public AM, FM, and internet radio streams via the Radio-Browser directory, playing directly from source broadcasters over native audio and HLS.
+            </p>
+            <div
               style={{
-                display: 'flex', alignItems: 'center', gap: 14, padding: '12px 14px', borderRadius: 8,
-                background: tab === t.id && !query ? 'var(--bg-surface)' : 'transparent',
-                color: tab === t.id && !query ? 'var(--text-primary)' : 'var(--text-secondary)',
-                fontWeight: tab === t.id && !query ? 600 : 500, fontSize: 15, transition: 'all 0.2s',
-                textAlign: 'left', border: 'none', cursor: 'pointer'
+                background: "var(--bg-deepest)",
+                border: "1px solid var(--hairline)",
+                padding: 12,
+                borderRadius: 8,
+                marginBottom: 20,
               }}
-              onMouseEnter={e => { if (tab !== t.id || query) e.currentTarget.style.color = 'var(--text-primary)'; }}
-              onMouseLeave={e => { if (tab !== t.id || query) e.currentTarget.style.color = 'var(--text-secondary)'; }}
             >
-              <span style={{ display: 'flex', alignItems: 'center' }}>{t.icon}</span>
-              {t.label}
+              <p style={{ color: "var(--text-secondary)", fontSize: 13, lineHeight: 1.5 }}>
+                Tuner does not host or own broadcast streams. Availability depends on each station&apos;s public server.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowAbout(false)}
+              className="btn-primary"
+              style={{ width: "100%", height: 40, fontSize: 14 }}
+            >
+              Close
             </button>
-          ))}
+          </div>
         </div>
+      )}
+
+      {/* ── DESKTOP SIDEBAR ──────────────────────────────────────────────────── */}
+      <aside
+        className="desktop-sidebar"
+        style={{
+          width: "var(--sidebar-width)",
+          background: "var(--bg-deepest)",
+          borderRight: "1px solid var(--hairline)",
+          display: "flex",
+          flexDirection: "column",
+          padding: "20px 12px",
+          zIndex: 10,
+          flexShrink: 0,
+          height: "100dvh",
+          overflowY: "auto",
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px", marginBottom: 24 }}>
+          <img src="/logo.svg" alt="Tuner" style={{ height: 28, width: "auto", objectFit: "contain" }} />
+        </div>
+
+        <nav aria-label="Primary" style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          <p style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted)", padding: "0 12px", marginBottom: 8 }}>
+            Browse
+          </p>
+          {[
+            { id: "discover", icon: <IconCompass />, label: "Discover" },
+            { id: "nearby", icon: <IconMapPin />, label: "Nearby" },
+            { id: "favorites", icon: <IconLibrary />, label: "Library" },
+          ].map((t) => {
+            const active = tab === t.id && !query;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => {
+                  setTab(t.id);
+                  setQuery("");
+                }}
+                className={`sidebar-link ${active ? "active" : ""}`}
+              >
+                <span style={{ width: 18, display: "inline-flex", justifyContent: "center", color: active ? "var(--accent-primary)" : "var(--text-muted)" }}>
+                  {t.icon}
+                </span>
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
+        </nav>
 
         {((tab === "discover" && !query) || tab === "search") && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 1.5, marginLeft: 8, marginBottom: 8, marginTop: 12 }}>Genres</p>
-            {GENRES.map(g => (
-              <button key={g.tag} onClick={() => { setGenre(g.tag); setTab("discover"); setQuery(""); }}
-                className={`sidebar-link ${genre === g.tag && tab === "discover" && !query ? "active" : ""}`}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 14, padding: '10px 14px', borderRadius: 8,
-                  background: genre === g.tag && tab === "discover" && !query ? 'rgba(145, 70, 255, 0.1)' : 'transparent',
-                  color: genre === g.tag && tab === "discover" && !query ? 'var(--accent-primary)' : 'var(--text-secondary)',
-                  fontWeight: 500, fontSize: 14, transition: 'all 0.2s', textAlign: 'left', border: 'none', cursor: 'pointer'
-                }}
-                onMouseEnter={e => { if (genre !== g.tag || tab !== "discover" || query) e.currentTarget.style.color = 'var(--text-primary)'; }}
-                onMouseLeave={e => { if (genre !== g.tag || tab !== "discover" || query) e.currentTarget.style.color = 'var(--text-secondary)'; }}
-              >
-                {g.label}
-              </button>
-            ))}
+          <div style={{ display: "flex", flexDirection: "column", gap: 2, marginTop: 24 }}>
+            <p style={{ fontSize: 12, fontWeight: 400, color: "var(--text-muted)", padding: "0 12px", marginBottom: 8 }}>
+              Genres
+            </p>
+            {GENRES.map((g) => {
+              const active = genre === g.tag && tab === "discover" && !query;
+              return (
+                <button
+                  key={g.tag}
+                  type="button"
+                  onClick={() => {
+                    setGenre(g.tag);
+                    setTab("discover");
+                    setQuery("");
+                  }}
+                  className={`sidebar-link ${active ? "active" : ""}`}
+                >
+                  <span
+                    style={{
+                      width: 6,
+                      height: 6,
+                      borderRadius: "50%",
+                      marginLeft: 6,
+                      marginRight: 6,
+                      background: active ? "var(--accent-primary)" : "transparent",
+                    }}
+                  />
+                  <span>{g.label}</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
-        {/* Performance & Branding */}
-        <div style={{ marginTop: 'auto', paddingTop: 24, paddingLeft: 8, paddingRight: 8, borderTop: '1px solid var(--border-dim)' }}>
-           {/* Performance Mode Toggle */}
-           <div className="performance-toggle" onClick={() => setPerformanceMode(!isPerformanceMode)} style={{ marginBottom: 16 }}>
-              <div style={{ flex: 1, fontSize: 13, fontWeight: 700, color: isPerformanceMode ? 'var(--accent-primary)' : 'var(--text-primary)' }}>Performance Mode</div>
-              <div style={{ width: 10, height: 10, borderRadius: '50%', background: isPerformanceMode ? 'var(--accent-primary)' : 'rgba(255,255,255,0.1)' }} />
-           </div>
-
-          <p style={{ fontSize: 11, color: 'var(--text-secondary)', marginBottom: 12, fontWeight: 600 }}>© 2026 Tuner</p>
-          <div style={{ display: 'flex', gap: 12, fontSize: 10, color: 'var(--text-secondary)', flexWrap: 'wrap' }}>
-            <span className="footer-link" onClick={() => setShowAbout(true)} style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>About Tuner</span>
-            <span className="footer-link">Legal</span>
-            <span className="footer-link">Privacy</span>
+        <div style={{ marginTop: "auto", paddingTop: 16, paddingLeft: 12, paddingRight: 12, borderTop: "1px solid var(--hairline)" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12, color: "var(--text-muted)" }}>
+            <span>© 2026 Tuner</span>
+            <button
+              type="button"
+              onClick={() => setShowAbout(true)}
+              style={{ background: "none", border: "none", color: "var(--text-secondary)", fontSize: 12, cursor: "pointer" }}
+            >
+              About
+            </button>
           </div>
         </div>
       </aside>
 
-      {/* ── MAIN CONTENT ────────────────────────────────────────────────────── */}
-      <main style={{
-        flex: 1, background: 'linear-gradient(180deg, var(--bg-elevated) 0%, var(--bg-base) 100%)',
-        paddingBottom: 'calc(var(--player-height) + 40px)', position: 'relative', overflowY: 'auto', overflowX: 'hidden'
-      }}>
-        
-        <header className="header-glass" style={{
-          position: 'sticky', top: 0, zIndex: 5, padding: '16px 40px',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          flexWrap: 'wrap', gap: 16
-        }}>
-          <div>
-            <AnimatePresence mode="wait">
-              <motion.h2 
-                key={tab === "favorites" ? "fav" : tab === "nearby" ? "near" : tab === "search" || query ? "search" : "disc"}
-                initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
-                className="font-display text-gradient" style={{ fontSize: 28, fontWeight: 800, margin: 0, lineHeight: 1.1 }}
-              >
-                {tab === "favorites" ? "Your Library" : 
-                 tab === "nearby" ? `Live in ${userCountry || "Your Area"}` : 
-                 tab === "search" || query ? `Search Results` :
-                 "Discover"}
-              </motion.h2>
-            </AnimatePresence>
-            <p style={{ fontSize: 13, color: 'var(--text-secondary)', marginTop: 4 }}>
-              {isTypingSearch ? "Searching network..." : `${displayList.length} stations`}
-            </p>
-          </div>
-          
-          <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
-            <div style={{
-              display: 'flex', alignItems: 'center', background: 'rgba(255, 255, 255, 0.05)',
-              border: '1px solid rgba(255, 255, 255, 0.15)', borderRadius: 30, padding: '10px 20px', width: 'min(100%, 340px)',
-              transition: 'border-color 0.3s, background 0.3s',
-              boxShadow: '0 4px 15px rgba(0,0,0,0.2)'
-            }}>
-              <span style={{ marginRight: 10, color: 'var(--text-secondary)' }}><SearchIcon /></span>
-              <input 
-                value={query} onChange={e => setQuery(e.target.value)}
-                placeholder="Search globally for stations..."
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', width: '100%', outline: 'none', fontSize: 14 }}
-              />
-              <button onClick={startVoiceSearch} className={`voice-btn ${listening ? "listening" : ""}`} style={{ 
-                  background: 'transparent', border: 'none', display: 'flex', alignItems: 'center', padding: 4, cursor: 'pointer', outline: 'none', color: listening ? 'var(--accent-tertiary)' : 'var(--text-secondary)'
-                }}>
-                {listening ? (
-                  <div className="listening-bars">
-                     <div className="v-bar"></div><div className="v-bar"></div>
-                     <div className="v-bar"></div><div className="v-bar"></div>
-                  </div>
-                ) : <MicIcon />}
-              </button>
+      {/* ── MAIN CONTENT ─────────────────────────────────────────────────────── */}
+      <main
+        style={{
+          flex: 1,
+          background: "var(--bg-base)",
+          paddingBottom: mainBottomPadding,
+          position: "relative",
+          overflowY: "auto",
+          overflowX: "hidden",
+        }}
+      >
+        <header
+          className="header-bar"
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 5,
+            padding: "12px 32px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 12,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            {!isDesktop && (
+              <img src="/favicon.svg" alt="Tuner" style={{ width: 24, height: 24 }} />
+            )}
+            <div>
+              <h2 style={{ fontSize: 20, fontWeight: 500, color: "var(--text-primary)", lineHeight: 1.2 }}>
+                {pageTitle}
+              </h2>
+              <p className="font-mono tabular-nums" style={{ fontSize: 12, color: "var(--text-muted)" }}>
+                {isTypingSearch ? "Searching" : `${displayList.length} stations`}
+              </p>
             </div>
+          </div>
+
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              background: "var(--bg-surface)",
+              border: "1px solid var(--hairline)",
+              borderRadius: 8,
+              height: 36,
+              padding: "0 12px",
+              width: isDesktop ? 280 : "100%",
+              gap: 8,
+            }}
+          >
+            <span style={{ color: "var(--text-muted)", display: "flex" }}>
+              <IconSearch size={16} />
+            </span>
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search stations"
+              aria-label="Search stations"
+              style={{
+                background: "transparent",
+                border: "none",
+                color: "var(--text-primary)",
+                width: "100%",
+                outline: "none",
+                fontSize: 14,
+              }}
+            />
+            <button
+              type="button"
+              onClick={startVoiceSearch}
+              aria-label="Voice search"
+              style={{
+                background: "transparent",
+                border: "none",
+                display: "flex",
+                alignItems: "center",
+                padding: 4,
+                cursor: "pointer",
+                color: listening ? "var(--accent-primary)" : "var(--text-muted)",
+              }}
+            >
+              <IconMic size={16} />
+            </button>
           </div>
         </header>
 
-        {/* Content Area Wrap with AnimatePresence for Tab Transitions */}
-        <AnimatePresence mode="wait">
-          <motion.div 
-            key={`${tab}-${genre}`}
-            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.3 }}
-            style={{ padding: '24px 40px' }}
+        <div className="main-content-pad" style={{ padding: "24px 32px", maxWidth: 1440, margin: "0 auto" }}>
+          {/* Mobile genre strip */}
+          {((tab === "discover" && !query) || tab === "search") && (
+            <div className="mobile-genre-strip">
+              {GENRES.map((g) => {
+                const active = genre === g.tag && tab === "discover" && !query;
+                return (
+                  <button
+                    key={g.tag}
+                    type="button"
+                    onClick={() => {
+                      setGenre(g.tag);
+                      setTab("discover");
+                      setQuery("");
+                    }}
+                    style={{
+                      height: 32,
+                      padding: "0 12px",
+                      borderRadius: 8,
+                      border: active ? "1px solid rgba(236, 72, 153, 0.45)" : "1px solid var(--hairline)",
+                      background: active ? "var(--bg-raised)" : "var(--bg-surface)",
+                      color: active ? "var(--text-primary)" : "var(--text-secondary)",
+                      fontSize: 13,
+                      fontWeight: active ? 500 : 400,
+                      whiteSpace: "nowrap",
+                      cursor: "pointer",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {g.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {tab === "discover" && !query && (
+            <HeroBanner
+              onBrowse={() => gridRef.current?.scrollIntoView({ behavior: "smooth" })}
+              onAbout={() => setShowAbout(true)}
+            />
+          )}
+
+          {tab === "discover" && !query && (
+            <section style={{ marginBottom: 32 }}>
+              <h3 style={{ fontSize: 13, fontWeight: 500, marginBottom: 12, color: "var(--text-secondary)" }}>
+                Networks
+              </h3>
+              <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 4 }}>
+                {NETWORKS.map((net) => (
+                  <button
+                    key={net.tag}
+                    type="button"
+                    onClick={() => setQuery(net.term)}
+                    className="btn-secondary"
+                    style={{
+                      height: 36,
+                      padding: "0 16px",
+                      fontSize: 13,
+                      flexShrink: 0,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--text-muted)" }} />
+                    <span>{net.label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Station Grid */}
+          <div
+            ref={gridRef}
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+              gap: 16,
+            }}
           >
-            
-            {/* Hero Section (Visible on Discover tab main page) */}
-            {tab === "discover" && !query && <HeroBanner />}
-
-            {/* Integrated Nano Services directly on Discover page */}
-            {tab === "discover" && !query && (
-              <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} style={{ marginBottom: 40 }}>
-                <h3 className="font-display" style={{ fontSize: 16, fontWeight: 700, marginBottom: 16, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: 1 }}>Premium Networks</h3>
-                <div style={{ display: 'flex', gap: 16, overflowX: 'auto', paddingBottom: 16 }}>
-                  {NETWORKS.map(net => (
-                    <motion.button key={net.tag} onClick={() => setQuery(net.term)}
-                      whileHover={{ scale: 1.05, boxShadow: `0 8px 24px ${net.shadow}` }}
-                      whileTap={{ scale: 0.95 }}
-                      style={{
-                        padding: '16px 24px', borderRadius: 12, background: net.color, color: '#fff',
-                        fontWeight: 700, fontSize: 16, border: 'none', cursor: 'pointer', flexShrink: 0, 
-                        boxShadow: '0 4px 14px rgba(0,0,0,0.4)',
-                      }}
-                    >
-                      {net.label}
-                    </motion.button>
-                  ))}
+            {loading || isTypingSearch ? (
+              Array.from({ length: 12 }).map((_, i) => <SkeletonCard key={`sk-${i}`} />)
+            ) : displayList.length === 0 ? (
+              <div style={{ gridColumn: "1 / -1", textAlign: "center", color: "var(--text-secondary)", padding: "64px 16px" }}>
+                <div style={{ display: "inline-flex", padding: 12, borderRadius: 12, background: "var(--bg-surface)", border: "1px solid var(--hairline)", marginBottom: 16, color: "var(--text-muted)" }}>
+                  <IconRadio size={24} />
                 </div>
-              </motion.div>
+                <h3 style={{ fontSize: 16, fontWeight: 500, color: "var(--text-primary)", marginBottom: 4 }}>
+                  No stations found
+                </h3>
+                <p style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                  Try a different search term or genre.
+                </p>
+              </div>
+            ) : (
+              displayList.map((s) => (
+                <StationCard
+                  key={s.stationuuid}
+                  station={s}
+                  isPlaying={current?.stationuuid === s.stationuuid && isPlaying}
+                  isFav={favIds.has(s.stationuuid)}
+                  onPlay={playStation}
+                  onFav={toggleFav}
+                />
+              ))
             )}
-
-            {/* Grid Framer Motion */}
-            <motion.div 
-              variants={containerVariant} initial="hidden" animate="show"
-              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 24 }}
-            >
-              {loading || isTypingSearch ? (
-                Array.from({ length: 14 }).map((_, i) => <motion.div key={`sk-${i}`} variants={itemVariant}><SkeletonCard /></motion.div>)
-              ) : displayList.length === 0 ? (
-                <motion.div variants={itemVariant} style={{ gridColumn: '1/-1', textAlign: 'center', color: 'var(--text-secondary)', padding: '60px 0' }}>
-                  <div style={{ fontSize: 64, opacity: 0.3, marginBottom: 16 }}>📻</div>
-                  <h3 style={{ fontSize: 20, color: 'var(--text-primary)', marginBottom: 8 }}>No stations found</h3>
-                  <p>Try searching for a different term or exploring another category.</p>
-                </motion.div>
-              ) : (
-                displayList.map((s) => (
-                  <StationCard
-                    key={s.stationuuid} station={s}
-                    isPlaying={current?.stationuuid === s.stationuuid && isPlaying}
-                    isLoading={current?.stationuuid === s.stationuuid && loadingStation}
-                    isFav={isFav(s)} onPlay={() => playStation(s)} onFav={(e) => toggleFav(s, e)}
-                  />
-                ))
-              )}
-            </motion.div>
-          </motion.div>
-        </AnimatePresence>
+          </div>
+        </div>
       </main>
 
-      {/* ── PLAYER BAR ─────────────────────────────────────── */}
+      {/* ── MINI PLAYER BAR ──────────────────────────────────────────────────── */}
       {current && (
-        <motion.div 
-          initial={{ y: 100 }} animate={{ y: 0 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="acrylic" style={{
-            position: 'fixed', bottom: 0, left: 0, right: 0, height: 'var(--player-height)',
-            display: 'flex', flexDirection: 'column', padding: '0 32px', zIndex: 100,
-            borderTop: '1px solid var(--border-dim)'
-        }}>
-          {/* Tracker Bar */}
-          <div style={{ width: '100%', position: 'absolute', top: -2, left: 0, right: 0 }}>
-             <div style={{ 
-               height: 2, background: 'var(--accent-primary)', 
-               width: `${(sessionDuration % 60) * (100/60)}%`,
-               transition: 'width 1s linear',
-               boxShadow: '0 0 10px var(--accent-primary)'
-             }} />
+        <div
+          className="player-bar"
+          style={{
+            position: "fixed",
+            bottom: 0,
+            left: isDesktop ? "var(--sidebar-width)" : 0,
+            right: 0,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+            zIndex: 100,
+          }}
+        >
+          {/* Thin progress indicator */}
+          <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, background: "transparent" }}>
+            <div
+              style={{
+                height: "100%",
+                background: "var(--accent-primary)",
+                width: `${(sessionDuration % 60) * (100 / 60)}%`,
+                transition: "width 1s linear",
+              }}
+            />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', height: '100%' }}>
           {/* Track Info */}
-          <div 
-             className="player-info-container" 
-             onClick={() => setPlayerOpen(true)}
-             style={{ display: 'flex', alignItems: 'center', gap: 16, flex: 1, minWidth: 0, cursor: 'pointer' }}
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setPlayerOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                setPlayerOpen(true);
+              }
+            }}
+            style={{ display: "flex", alignItems: "center", gap: 12, flex: 1, minWidth: 0, cursor: "pointer" }}
           >
-            <StationLogo src={current.favicon} name={current.name} size={64} isPlaying={isPlaying} />
+            <StationLogo src={current.favicon} name={current.name} size={44} isPlaying={isPlaying} />
             <div style={{ minWidth: 0 }}>
-              <h4 className="font-display" style={{ fontSize: 16, fontWeight: 700, margin: '0 0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <div
+                style={{
+                  fontSize: 14,
+                  fontWeight: 500,
+                  color: "var(--text-primary)",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
+              >
                 {current.name}
-              </h4>
-              <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-                {isPlaying && !loadingStation && <span style={{ color: 'var(--accent-primary)', fontWeight: 700, fontSize: 11 }}>● LIVE</span>}
-                {loadingStation && <span style={{ color: 'var(--accent-secondary)', fontSize: 11 }}>Buffering...</span>}
-                {!loadingStation && !errorStatus && <span style={{ fontSize: 12, fontWeight: 600 }}>{Math.floor(sessionDuration/60)}:{(sessionDuration%60).toString().padStart(2,'0')}</span>}
-                {errorStatus && <span style={{ color: 'var(--accent-tertiary)', fontSize: 11 }}>{errorStatus}</span>}
-              </p>
-            </div>
-            
-            <button 
-              className={`heart-btn ${isFav(current) ? 'active' : ''}`}
-              onClick={(e) => toggleFav(current, e)} 
-              title="Add to Your Library"
-              style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}
-            >
-              <HeartIcon filled={isFav(current)} />
-            </button>
-            
-          </div>
-
-          {/* Morphing Controls */}
-          <div className="player-interaction-container" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
-              <button 
-                className="play-pause-btn"
-                onClick={() => {
-                  const audio = audioRef.current;
-                  if (!audio) return;
-                  if (isPlaying) { audio.pause(); setIsPlaying(false); }
-                  else { audio.play(); }
-                }} style={{
-                  width: 54, height: 54, borderRadius: '50%', background: 'var(--text-primary)', color: 'var(--bg-base)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 4px 15px rgba(255,255,255,0.2)',
-                  border: 'none', cursor: 'pointer'
-                }}>
-                {loadingStation ? <div className="spinner" style={{ borderColor: 'rgba(0,0,0,0.1)', borderTopColor: '#000' }} /> : (
-                  <span key={isPlaying ? 'pause' : 'play'} className="icon-crossfade-enter" style={{ display: 'flex', alignItems: 'center' }}>
-                    {isPlaying ? <PauseIcon /> : <PlayIcon />}
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--text-muted)" }}>
+                {isPlaying && !loadingStation && (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "var(--accent-primary)", fontWeight: 500 }}>
+                    <span style={{ width: 6, height: 6, borderRadius: "50%", background: "var(--accent-primary)" }} />
+                    Live
                   </span>
                 )}
-              </button>
+                {loadingStation && <span>Buffering</span>}
+                {errorStatus && <span style={{ color: "var(--negative)" }}>{errorStatus}</span>}
+                {!loadingStation && !errorStatus && (
+                  <span className="font-mono tabular-nums">{formatDuration(sessionDuration)}</span>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Volume Extra Controls */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, justifyContent: 'flex-end' }}>
-            {isPlaying && !loadingStation && <EqBars />}
-            <button onClick={() => setMuted(!muted)} style={{ color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', background: 'transparent', border: 'none', cursor: 'pointer' }}>
-              {muted || volume === 0 ? <VolumeMutedIcon /> : volume < 0.5 ? <VolumeLowIcon /> : <VolumeHighIcon />}
+          {/* Controls */}
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <button
+              type="button"
+              className={`heart-btn ${favIds.has(current.stationuuid) ? "active" : ""}`}
+              onClick={(e) => toggleFav(current, e)}
+              aria-label="Toggle favorite"
+            >
+              <IconHeart filled={favIds.has(current.stationuuid)} size={18} />
             </button>
-            <input type="range" min="0" max="1" step="0.01" value={muted ? 0 : volume} onChange={e => { setVolume(parseFloat(e.target.value)); if(muted) setMuted(false); }} 
-              style={{ width: 100 }} />
+            <button
+              type="button"
+              onClick={togglePlayPause}
+              className="btn-primary"
+              aria-label={isPlaying ? "Pause" : "Play"}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: "50%",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              {loadingStation ? (
+                <div className="spinner" style={{ width: 16, height: 16, borderTopColor: "var(--bg-deepest)" }} />
+              ) : isPlaying ? (
+                <IconPause size={18} />
+              ) : (
+                <IconPlay size={18} />
+              )}
+            </button>
           </div>
+
+          {/* Volume (Desktop) */}
+          <div className="player-volume-controls" style={{ display: "flex", alignItems: "center", gap: 10, flex: "0 0 180px", justifyContent: "flex-end" }}>
+            {isPlaying && !loadingStation && <EqBars />}
+            <button
+              type="button"
+              onClick={() => setMuted((m) => !m)}
+              aria-label={muted ? "Unmute" : "Mute"}
+              style={{ color: "var(--text-secondary)", display: "flex", alignItems: "center", background: "transparent", border: "none", cursor: "pointer" }}
+            >
+              <IconVolume level={volume} muted={muted} size={18} />
+            </button>
+            <input
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              aria-label="Volume"
+              value={muted ? 0 : volume}
+              onChange={(e) => {
+                setVolume(parseFloat(e.target.value));
+                if (muted) setMuted(false);
+              }}
+              style={{ width: 88 }}
+            />
           </div>
-        </motion.div>
+        </div>
       )}
+
+      {/* ── MOBILE BOTTOM NAV ────────────────────────────────────────────────── */}
+      <nav className="mobile-nav" aria-label="Mobile navigation">
+        {[
+          { id: "discover", icon: <IconCompass />, label: "Discover" },
+          { id: "nearby", icon: <IconMapPin />, label: "Nearby" },
+          { id: "favorites", icon: <IconLibrary />, label: "Library" },
+        ].map((t) => {
+          const active = tab === t.id && !query;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                setTab(t.id);
+                setQuery("");
+              }}
+              style={{
+                background: "transparent",
+                border: "none",
+                color: active ? "var(--text-primary)" : "var(--text-muted)",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 4,
+                fontSize: 11,
+                fontWeight: active ? 500 : 400,
+                cursor: "pointer",
+                padding: "6px 16px",
+              }}
+            >
+              <span style={{ color: active ? "var(--accent-primary)" : "currentColor", display: "flex" }}>{t.icon}</span>
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </nav>
     </div>
-  );
-}
-
-function StationCard({ station: s, isPlaying, isLoading, isFav, onPlay, onFav }) {
-  return (
-    <motion.div variants={itemVariant} layoutId={s.stationuuid} className="card-hover" onClick={onPlay} style={{
-      background: isPlaying ? 'var(--bg-hover)' : 'var(--bg-surface)',
-      border: isPlaying ? '1px solid var(--accent-primary)' : '1px solid var(--border-dim)',
-      borderRadius: 24, padding: 18, cursor: 'pointer', position: 'relative', overflow: 'hidden',
-      display: 'flex', flexDirection: 'column', height: '100%',
-      boxShadow: isPlaying ? '0 8px 30px rgba(145, 70, 255, 0.15)' : 'none'
-    }}>
-      {isPlaying && (
-        <div style={{
-          position: 'absolute', top: -50, right: -50, width: 150, height: 150, borderRadius: '50%',
-          background: 'radial-gradient(circle, rgba(145, 70, 255, 0.15) 0%, transparent 70%)', pointerEvents: 'none'
-        }} />
-      )}
-      
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
-        <StationLogo src={s.favicon} name={s.name} size={72} isPlaying={isPlaying} />
-        <button 
-          className={`heart-btn ${isFav ? 'active' : ''}`} 
-          onClick={(e) => { e.stopPropagation(); onFav(e); }} 
-          style={{ zIndex: 2, background: 'transparent', border: 'none', cursor: 'pointer' }}
-        >
-          <HeartIcon filled={isFav} />
-        </button>
-      </div>
-
-      <h3 className="font-display" style={{ fontSize: 16, fontWeight: 700, margin: '0 0 6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-        {s.name}
-      </h3>
-
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 'auto' }}>
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4 }}>
-          {countryFlag(s.countrycode)} {s.country || "Global"}
-        </span>
-        {s.tags && s.tags.split(",").slice(0, 1).map(t => t.trim()).filter(Boolean).map(tag => (
-          <span key={tag} style={{
-            fontSize: 10, padding: '2px 8px', borderRadius: 12, background: 'var(--bg-base)', color: 'var(--text-secondary)', textTransform: 'capitalize'
-          }}>{tag}</span>
-        ))}
-      </div>
-    </motion.div>
   );
 }

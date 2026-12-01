@@ -1,5 +1,6 @@
 package com.tuner.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -10,7 +11,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -18,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.tuner.model.Station
+import com.tuner.ui.theme.*
 import com.tuner.viewmodel.RadioViewModel
 
 @Composable
@@ -36,37 +37,48 @@ fun LibraryScreen(viewModel: RadioViewModel, onPlayStation: (Station) -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF121212))
+            .background(BgBase)
     ) {
-        Text(
-            text = "Library",
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Black,
-            color = Color.White,
+        Column(
             modifier = Modifier
+                .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(start = 20.dp, top = 16.dp, bottom = 8.dp)
-        )
+                .padding(horizontal = 16.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = "Library",
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextPrimary
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "${likedStations.size} saved",
+                fontSize = 12.sp,
+                color = TextMuted
+            )
+        }
+        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Hairline))
 
         if (likedStations.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        Icons.Default.FavoriteBorder,
+                        Icons.Outlined.FavoriteBorder,
                         contentDescription = null,
-                        tint = Color(0xFFA1A1AA),
-                        modifier = Modifier.size(52.dp)
+                        tint = TextMuted,
+                        modifier = Modifier.size(36.dp)
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text("No favorites yet", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Text("No saved stations", color = TextPrimary, fontWeight = FontWeight.Medium, fontSize = 16.sp)
                     Spacer(Modifier.height(4.dp))
-                    Text("Tap ♡ on any station to save it here", color = Color(0xFFA1A1AA), fontSize = 13.sp)
+                    Text("Tap the heart on any station to save it here", color = TextMuted, fontSize = 13.sp)
                 }
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                columns = GridCells.Adaptive(minSize = 156.dp),
+                contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
@@ -92,13 +104,19 @@ fun LibraryStationCard(
     onUnlike: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = if (isActive) Color(0x339146FF) else Color(0xFF18181B),
-        border = if (isActive) androidx.compose.foundation.BorderStroke(1.dp, Color(0x669146FF)) else null,
-        modifier = Modifier.fillMaxWidth().aspectRatio(0.85f).clickable(onClick = onClick)
+        shape = RoundedCornerShape(12.dp),
+        color = if (isActive) BgRaised else BgSurface,
+        border = BorderStroke(
+            1.dp,
+            if (isActive) AccentPrimary.copy(alpha = 0.45f) else Hairline
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(148.dp)
+            .clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -110,41 +128,47 @@ fun LibraryStationCard(
                     model = station.favicon,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(54.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF27272A))
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(BgRaised)
                 )
                 IconButton(
                     onClick = onUnlike,
-                    modifier = Modifier.size(32.dp).offset(x = 8.dp, y = (-8).dp)
+                    modifier = Modifier.size(28.dp)
                 ) {
                     Icon(
-                        Icons.Default.Favorite,
-                        contentDescription = "Unlike",
-                        tint = Color(0xFFFF4081),
-                        modifier = Modifier.size(20.dp)
+                        Icons.Filled.Favorite,
+                        contentDescription = "Remove from library",
+                        tint = AccentPrimary,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
             Column {
                 Text(
                     text = station.name,
-                    color = Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    maxLines = 2,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Medium,
+                    fontSize = 14.sp,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     if (isActive) {
-                        Text("● ", color = Color(0xFFEC4899), fontSize = 10.sp)
+                        Box(modifier = Modifier.size(6.dp).background(AccentPrimary, CircleShape))
                     }
-                    val tag = station.tags?.split(",")?.firstOrNull()?.trim()?.uppercase()
-                    val location = station.countrycode ?: "GLOBAL"
+                    val tag = station.tags?.split(",")?.firstOrNull()?.trim()?.replaceFirstChar { it.uppercase() }
+                    val location = station.countrycode?.takeIf { it.isNotBlank() } ?: "INTL"
                     Text(
-                        text = if (tag.isNullOrEmpty()) location else "$location • $tag",
-                        color = if (isActive) Color(0xFFEC4899) else Color(0xFFA1A1AA),
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 11.sp,
+                        text = if (tag.isNullOrEmpty()) location else "$location · $tag",
+                        color = if (isActive) AccentPrimary else TextMuted,
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
