@@ -1,26 +1,27 @@
 package com.tuner.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -37,15 +38,43 @@ fun PlayerBar(
     station: Station,
     isPlaying: Boolean,
     isFavorite: Boolean,
-    audioOutput: String = "SPEAKER",
+    audioOutput: String = "SPEAKER|Phone Speaker",
     onPlayPause: () -> Unit,
     onToggleFavorite: () -> Unit,
+    onOpenAudioOutput: () -> Unit,
     onExpand: () -> Unit
 ) {
     val context = LocalContext.current
+    val outputType = audioOutput.substringBefore("|", "SPEAKER")
+    val deviceName = audioOutput.substringAfter("|", "Phone Speaker")
+
+    val outputIcon = when (outputType) {
+        "BLUETOOTH" -> TunerIcons.Bluetooth
+        "WIRED" -> TunerIcons.Headphones
+        else -> TunerIcons.Speaker
+    }
+
+    val imageRequest = remember(station.favicon) {
+        ImageRequest.Builder(context)
+            .data(station.favicon)
+            .size(128)
+            .crossfade(false)
+            .build()
+    }
+
+    val playInteraction = remember { MutableInteractionSource() }
+    val playPressed by playInteraction.collectIsPressedAsState()
+    val playScale by animateFloatAsState(
+        targetValue = if (playPressed) 0.90f else 1f,
+        animationSpec = tween(130, easing = TunerEaseOut),
+        label = "mini_play_scale"
+    )
 
     Surface(
-        color = BgDeepest,
+        color = BgRaised,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, HairlineStrong),
+        shadowElevation = 6.dp,
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
@@ -58,14 +87,11 @@ fun PlayerBar(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(station.favicon)
-                    .crossfade(true)
-                    .build(),
+                model = imageRequest,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
@@ -86,20 +112,24 @@ fun PlayerBar(
                     overflow = TextOverflow.Ellipsis
                 )
 
+                Spacer(Modifier.height(2.dp))
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (isPlaying) {
-                        Box(modifier = Modifier.size(6.dp).background(AccentPrimary, CircleShape))
+                        LiveEqualizerBars()
                     }
-                    val deviceName = audioOutput.substringAfter("|", "")
-                    val tagStr = station.tags?.split(",")?.firstOrNull()?.trim()?.replaceFirstChar { it.uppercase() } ?: "Radio"
-                    val displayTxt = if (deviceName.isNotBlank() && deviceName != "Phone Speaker") "$deviceName · $tagStr" else tagStr
-
+                    val subtitle = when {
+                        outputType == "BLUETOOTH" -> deviceName
+                        outputType == "WIRED" -> deviceName
+                        isPlaying -> "Live"
+                        else -> "Paused"
+                    }
                     Text(
-                        text = displayTxt,
-                        color = if (isPlaying) AccentPrimary else TextMuted,
+                        text = subtitle,
+                        color = if (outputType == "BLUETOOTH" || isPlaying) AccentPrimary else TextMuted,
                         fontWeight = FontWeight.Normal,
                         fontSize = 12.sp,
                         maxLines = 1,
@@ -108,13 +138,17 @@ fun PlayerBar(
                 }
             }
 
-            IconButton(onClick = onToggleFavorite) {
+            TactileIconButton(onClick = onOpenAudioOutput, size = 36.dp) {
                 Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                    contentDescription = "Favorite",
-                    tint = if (isFavorite) AccentPrimary else TextMuted,
-                    modifier = Modifier.size(20.dp)
+                    imageVector = outputIcon,
+                    contentDescription = "Audio output",
+                    tint = if (outputType == "BLUETOOTH") AccentPrimary else TextSecondary,
+                    modifier = Modifier.size(18.dp)
                 )
+            }
+
+            TactileIconButton(onClick = onToggleFavorite, size = 36.dp) {
+                AnimatedHeartIcon(isFavorite = isFavorite, size = 18.dp, inactiveTint = TextSecondary)
             }
 
             Spacer(Modifier.width(4.dp))
@@ -123,20 +157,25 @@ fun PlayerBar(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
+                    .scale(playScale)
                     .clip(CircleShape)
                     .background(TextPrimary)
-                    .clickable(onClick = onPlayPause)
+                    .clickable(
+                        interactionSource = playInteraction,
+                        indication = null,
+                        onClick = onPlayPause
+                    )
             ) {
                 AnimatedContent(
                     targetState = isPlaying,
-                    transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
+                    transitionSpec = { fadeIn(tween(140)) togetherWith fadeOut(tween(110)) },
                     label = "play_pause"
                 ) { playing ->
                     Icon(
-                        imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        imageVector = if (playing) TunerIcons.Pause else TunerIcons.Play,
                         contentDescription = if (playing) "Pause" else "Play",
                         tint = BgDeepest,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

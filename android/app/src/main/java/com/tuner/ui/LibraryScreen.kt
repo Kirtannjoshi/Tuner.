@@ -9,22 +9,22 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import com.tuner.model.Station
 import com.tuner.ui.theme.*
 import com.tuner.viewmodel.RadioViewModel
@@ -64,10 +64,10 @@ fun LibraryScreen(viewModel: RadioViewModel, onPlayStation: (Station) -> Unit) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
-                        Icons.Outlined.FavoriteBorder,
+                        imageVector = TunerIcons.HeartOutline,
                         contentDescription = null,
                         tint = TextMuted,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(32.dp)
                     )
                     Spacer(Modifier.height(12.dp))
                     Text("No saved stations", color = TextPrimary, fontWeight = FontWeight.Medium, fontSize = 16.sp)
@@ -83,7 +83,7 @@ fun LibraryScreen(viewModel: RadioViewModel, onPlayStation: (Station) -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(likedStations, key = { it.stationuuid }) { station ->
+                items(likedStations, key = { it.stationuuid }, contentType = { "station" }) { station ->
                     LibraryStationCard(
                         station = station,
                         isActive = currentStation?.stationuuid == station.stationuuid,
@@ -103,6 +103,15 @@ fun LibraryStationCard(
     onClick: () -> Unit,
     onUnlike: () -> Unit
 ) {
+    val context = LocalContext.current
+    val imageRequest = remember(station.favicon) {
+        ImageRequest.Builder(context)
+            .data(station.favicon)
+            .size(128)
+            .crossfade(false)
+            .build()
+    }
+
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (isActive) BgRaised else BgSurface,
@@ -125,7 +134,7 @@ fun LibraryStationCard(
                 verticalAlignment = Alignment.Top
             ) {
                 AsyncImage(
-                    model = station.favicon,
+                    model = imageRequest,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -133,16 +142,8 @@ fun LibraryStationCard(
                         .clip(RoundedCornerShape(8.dp))
                         .background(BgRaised)
                 )
-                IconButton(
-                    onClick = onUnlike,
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        Icons.Filled.Favorite,
-                        contentDescription = "Remove from library",
-                        tint = AccentPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                TactileIconButton(onClick = onUnlike, size = 32.dp) {
+                    AnimatedHeartIcon(isFavorite = true, size = 18.dp)
                 }
             }
             Column {
@@ -162,7 +163,9 @@ fun LibraryStationCard(
                     if (isActive) {
                         Box(modifier = Modifier.size(6.dp).background(AccentPrimary, CircleShape))
                     }
-                    val tag = station.tags?.split(",")?.firstOrNull()?.trim()?.replaceFirstChar { it.uppercase() }
+                    val tag = remember(station.tags) {
+                        station.tags?.split(",")?.firstOrNull()?.trim()?.replaceFirstChar { it.uppercase() }
+                    }
                     val location = station.countrycode?.takeIf { it.isNotBlank() } ?: "INTL"
                     Text(
                         text = if (tag.isNullOrEmpty()) location else "$location · $tag",

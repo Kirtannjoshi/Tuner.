@@ -2,24 +2,38 @@ package com.tuner.viewmodel
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
+import com.tuner.BuildConfig
+import com.tuner.api.GitHubApi
 import com.tuner.model.Station
 import com.tuner.repository.StationRepository
 import com.tuner.service.RadioService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import com.tuner.model.TVChannel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
-import com.tuner.api.GitHubApi
-import com.tuner.BuildConfig
+data class AudioDeviceOption(
+    val id: Int,
+    val name: String,
+    val kind: String, // "BLUETOOTH", "WIRED", "SPEAKER"
+    val isActive: Boolean
+)
 
 @HiltViewModel
 class RadioViewModel @Inject constructor(
@@ -42,24 +56,11 @@ class RadioViewModel @Inject constructor(
     private val _lastCheckedTimestamp = MutableStateFlow<String?>(null)
     val lastCheckedTimestamp: StateFlow<String?> = _lastCheckedTimestamp.asStateFlow()
 
-    enum class PlayerMode { RADIO, TV, NONE }
-    private val _playerMode = MutableStateFlow(PlayerMode.NONE)
-    val playerMode: StateFlow<PlayerMode> = _playerMode.asStateFlow()
-
-    private val _tvChannels = MutableStateFlow<List<TVChannel>>(emptyList())
-    val tvChannels: StateFlow<List<TVChannel>> = _tvChannels.asStateFlow()
-
-    private val _currentTVChannel = MutableStateFlow<TVChannel?>(null)
-    val currentTVChannel: StateFlow<TVChannel?> = _currentTVChannel.asStateFlow()
-
-    private val _isTVPlaying = MutableStateFlow(false)
-    val isTVPlaying: StateFlow<Boolean> = _isTVPlaying.asStateFlow()
-
-    fun dismissUpdateDialog() { 
-        _updateAvailableUrl.value = null 
+    fun dismissUpdateDialog() {
+        _updateAvailableUrl.value = null
         _updateStatus.value = UpdateStatus.IDLE
     }
-    
+
     fun notifyCheckForUpdatesManual() {
         checkForUpdates(isManual = true)
     }
@@ -73,32 +74,33 @@ class RadioViewModel @Inject constructor(
     private val _currentStation = MutableStateFlow<Station?>(null)
     val currentStation: StateFlow<Station?> = _currentStation.asStateFlow()
 
-    // Real playback state from the service, no binding needed
     val isPlaying: StateFlow<Boolean> = RadioService.isPlaying
 
     private val _favorites = MutableStateFlow<Set<String>>(emptySet())
     val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
 
-    // Persists full Station objects so Library doesn't lose data on navigation
     private val _favoriteStations = MutableStateFlow<List<Station>>(emptyList())
     val favoriteStations: StateFlow<List<Station>> = _favoriteStations.asStateFlow()
 
-    // Audio Output Tracking
-    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-    private val _audioOutput = MutableStateFlow("SPEAKER")
+    // Audio Output & Bluetooth Tracking
+    private val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val _audioOutput = MutableStateFlow("SPEAKER|Phone Speaker")
     val audioOutput: StateFlow<String> = _audioOutput.asStateFlow()
+
+    private val _audioDevices = MutableStateFlow<List<AudioDeviceOption>>(emptyList())
+    val audioDevices: StateFlow<List<AudioDeviceOption>> = _audioDevices.asStateFlow()
 
     private val _sessionDuration = MutableStateFlow(0L)
     val sessionDuration: StateFlow<Long> = _sessionDuration.asStateFlow()
 
-    private var durationJob: kotlinx.coroutines.Job? = null
+    private var durationJob: Job? = null
 
     private fun startDurationTracker() {
         durationJob?.cancel()
         _sessionDuration.value = 0L
         durationJob = viewModelScope.launch {
             while (true) {
-                kotlinx.coroutines.delay(1000)
+                delay(1000)
                 if (isPlaying.value) {
                     _sessionDuration.value += 1
                 }
@@ -108,10 +110,10 @@ class RadioViewModel @Inject constructor(
 
     private val prefs = context.getSharedPreferences("tuner_prefs", Context.MODE_PRIVATE)
     private val gson = Gson()
-    
+
     private val _preferredCountry = MutableStateFlow(prefs.getStringSet("pref_countries", emptySet()) ?: emptySet())
     val preferredCountry: StateFlow<Set<String>> = _preferredCountry.asStateFlow()
-    
+
     private val _preferredLanguage = MutableStateFlow(prefs.getStringSet("pref_languages", emptySet()) ?: emptySet())
     val preferredLanguage: StateFlow<Set<String>> = _preferredLanguage.asStateFlow()
 
@@ -144,29 +146,39 @@ class RadioViewModel @Inject constructor(
         val currentLanguages = _preferredLanguage.value.toMutableSet()
 
         if (countryCode.isNotBlank()) {
-            if (currentCountries.contains(countryCode)) {
-                currentCountries.remove(countryCode)
-            } else {
+            if (!currentCountries.remove(countryCode)) {
                 currentCountries.add(countryCode)
             }
         }
-        
+
         if (language.isNotBlank()) {
-            if (currentLanguages.contains(language)) {
-                currentLanguages.remove(language)
-            } else {
+            if (!currentLanguages.remove(language)) {
                 currentLanguages.add(language)
             }
         }
-        
+
         _preferredCountry.value = currentCountries
         _preferredLanguage.value = currentLanguages
-        
+
         prefs.edit()
             .putStringSet("pref_countries", currentCountries)
             .putStringSet("pref_languages", currentLanguages)
             .apply()
-        
+
+        fetchDiscover()
+    }
+
+    fun clearCountries() {
+        if (_preferredCountry.value.isEmpty()) return
+        _preferredCountry.value = emptySet()
+        prefs.edit().putStringSet("pref_countries", emptySet()).apply()
+        fetchDiscover()
+    }
+
+    fun clearLanguages() {
+        if (_preferredLanguage.value.isEmpty()) return
+        _preferredLanguage.value = emptySet()
+        prefs.edit().putStringSet("pref_languages", emptySet()).apply()
         fetchDiscover()
     }
 
@@ -181,33 +193,6 @@ class RadioViewModel @Inject constructor(
         fetchDiscover()
         setupAudioRouting()
         loadFavorites()
-        loadTVChannels()
-    }
-
-    private fun loadTVChannels() {
-        _tvChannels.value = listOf(
-            TVChannel("nasapublic", "NASA TV", "https://svs.gsfc.nasa.gov/vis/a010000/a010000/a010000/nasa-tv-media.m3u8", "https://www.nasa.gov/wp-content/uploads/2023/07/nasa-logo.png", "SCIENCE", "Live coverage of NASA missions, spacewalks, and public affairs."),
-            TVChannel("wildearth", "Nature Doc", "https://rakuten-wildearth-1-eu.rakuten.wurl.tv/playlist.m3u8", "https://upload.wikimedia.org/wikipedia/commons/e/e4/WildEarth_logo.png", "EDUCATION", "Public documentaries focusing on wildlife and nature."),
-            TVChannel("skynews", "Sky News", "https://skynews-eu.rakuten.amagi.tv/playlist.m3u8", "https://news.sky.com/logo.png", "NEWS", "Global news coverage originating from the UK."),
-            TVChannel("aljazeera", "Al Jazeera", "https://live-hls-web-aje.getaj.net/AJE/index.m3u8", "https://www.aljazeera.com/favicon.ico", "NEWS", "International news broadcasting from Doha, Qatar."),
-            TVChannel("redbull", "Red Bull TV", "https://rbmn-live.akamaized.net/hls/live/590964/Boogaloo/master.m3u8", "https://www.redbull.com/v3/resources/images/redbull-logo.png", "ENTERTAINMENT", "Action sports, music and lifestyle."),
-            TVChannel("dw", "DW News", "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8", "https://www.dw.com/resource/image/16035985/original/600/338/f6e5e8e8e8e8e8e8e8e8e8e8e8e8e8e8/dw-logo.png", "NEWS", "Global news from Germany.")
-        )
-    }
-
-    fun selectTVChannel(channel: TVChannel) {
-        // Stop radio if playing
-        if (RadioService.isPlaying.value) {
-            togglePlayPause()
-        }
-        _currentTVChannel.value = channel
-        _playerMode.value = PlayerMode.TV
-        _isTVPlaying.value = true
-    }
-
-    fun stopTV() {
-        _isTVPlaying.value = false
-        _playerMode.value = PlayerMode.NONE
     }
 
     private fun loadFavorites() {
@@ -218,8 +203,7 @@ class RadioViewModel @Inject constructor(
                 val savedList: List<Station> = gson.fromJson(json, type)
                 _favoriteStations.value = savedList
                 _favorites.value = savedList.map { it.stationuuid }.toSet()
-            } catch (e: Exception) {
-                // Ignore parsing errors
+            } catch (_: Exception) {
             }
         }
     }
@@ -231,8 +215,7 @@ class RadioViewModel @Inject constructor(
                 val release = gitHubApi.getLatestRelease()
                 val latestVersion = release.tag_name.replace("v", "")
                 val currentVersion = BuildConfig.VERSION_NAME
-                
-                // Update timestamp on manual check
+
                 if (isManual) {
                     val sdf = java.text.SimpleDateFormat("MMM dd, HH:mm", java.util.Locale.getDefault())
                     _lastCheckedTimestamp.value = "Last checked: ${sdf.format(java.util.Date())}"
@@ -241,7 +224,7 @@ class RadioViewModel @Inject constructor(
                 if (latestVersion != currentVersion) {
                     val latestParts = latestVersion.split(".").mapNotNull { it.toIntOrNull() }
                     val currentParts = currentVersion.split(".").mapNotNull { it.toIntOrNull() }
-                    
+
                     var isNewer = false
                     for (i in 0 until maxOf(latestParts.size, currentParts.size)) {
                         val lat = latestParts.getOrElse(i) { 0 }
@@ -253,7 +236,7 @@ class RadioViewModel @Inject constructor(
                             break
                         }
                     }
-                    
+
                     if (isNewer) {
                         _updateStatus.value = UpdateStatus.AVAILABLE
                         _hasUpdateBadge.value = true
@@ -266,92 +249,121 @@ class RadioViewModel @Inject constructor(
                     _updateStatus.value = UpdateStatus.UP_TO_DATE
                     _hasUpdateBadge.value = false
                 }
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 if (isManual) _updateStatus.value = UpdateStatus.ERROR
             }
         }
     }
 
     private fun setupAudioRouting() {
-        val callback = object : android.media.AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out android.media.AudioDeviceInfo>?) { updateAudioOutput() }
-            override fun onAudioDevicesRemoved(removedDevices: Array<out android.media.AudioDeviceInfo>?) { updateAudioOutput() }
+        val callback = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+                updateAudioOutput()
+            }
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                updateAudioOutput()
+            }
         }
         audioManager.registerAudioDeviceCallback(callback, null)
         updateAudioOutput()
     }
 
-    private fun updateAudioOutput() {
-        val devices = audioManager.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS)
-        var output = "SPEAKER"
-        var deviceName = "Phone Speaker"
-        
+    fun updateAudioOutput() {
+        val devices = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        var activeOutput = "SPEAKER"
+        var activeName = "Phone Speaker"
+        val options = mutableListOf<AudioDeviceOption>()
+        val seenNames = mutableSetOf<String>()
+
         for (device in devices) {
             when (device.type) {
-                android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-                android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
-                android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
-                android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER -> {
-                    output = "BLUETOOTH"
-                    deviceName = device.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Bluetooth Device"
-                    break
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                AudioDeviceInfo.TYPE_BLE_HEADSET,
+                AudioDeviceInfo.TYPE_BLE_SPEAKER -> {
+                    val name = device.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Bluetooth Audio"
+                    if (activeOutput != "BLUETOOTH") {
+                        activeOutput = "BLUETOOTH"
+                        activeName = name
+                    }
+                    if (seenNames.add("BT:$name")) {
+                        options.add(AudioDeviceOption(device.id, name, "BLUETOOTH", isActive = activeName == name))
+                    }
                 }
-                android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-                android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
-                android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> {
-                    if (output != "BLUETOOTH") {
-                        output = "WIRED"
-                        deviceName = "Wired Headphones"
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                AudioDeviceInfo.TYPE_USB_HEADSET -> {
+                    val name = device.productName?.toString()?.takeIf { it.isNotBlank() } ?: "Wired Headphones"
+                    if (activeOutput == "SPEAKER") {
+                        activeOutput = "WIRED"
+                        activeName = name
+                    }
+                    if (seenNames.add("WIRED:$name")) {
+                        options.add(AudioDeviceOption(device.id, name, "WIRED", isActive = activeOutput == "WIRED" && activeName == name))
                     }
                 }
             }
         }
-        _audioOutput.value = "$output|$deviceName"
+
+        options.add(
+            AudioDeviceOption(
+                id = -1,
+                name = "Phone Speaker",
+                kind = "SPEAKER",
+                isActive = activeOutput == "SPEAKER"
+            )
+        )
+
+        _audioDevices.value = options
+        _audioOutput.value = "$activeOutput|$activeName"
     }
 
+    private var discoverJob: Job? = null
+
     fun fetchDiscover() {
-        viewModelScope.launch {
+        discoverJob?.cancel()
+        discoverJob = viewModelScope.launch {
             _isLoading.value = true
             val countries = _preferredCountry.value
             val languages = _preferredLanguage.value
-            
-            val allStations = mutableListOf<Station>()
-            
-            if (countries.isEmpty() && languages.isEmpty()) {
-                // FETCH GLOBAL TRENDS if no filters set
-                allStations.addAll(repository.getDiscoverStations(null, null))
-                allStations.addAll(repository.searchNetworks("trending"))
-            } else {
-                // Fetch for each country
-                countries.forEach { code ->
-                    allStations.addAll(repository.getDiscoverStations(code, null).take(10))
-                }
-                // Fetch for each language
-                languages.forEach { lang ->
-                    allStations.addAll(repository.getDiscoverStations(null, lang).take(10))
-                }
-                // Combined searches for country + language pairs if manageable
-                if (countries.isNotEmpty() && languages.isNotEmpty()) {
+
+            val allStations = coroutineScope {
+                if (countries.isEmpty() && languages.isEmpty()) {
+                    listOf(
+                        async { repository.getDiscoverStations(null, null) },
+                        async { repository.searchNetworks("trending") }
+                    ).awaitAll().flatten()
+                } else {
+                    val tasks = mutableListOf<kotlinx.coroutines.Deferred<List<Station>>>()
                     countries.forEach { code ->
-                        languages.forEach { lang ->
-                            allStations.addAll(repository.getDiscoverStations(code, lang).take(5))
+                        tasks += async { repository.getDiscoverStations(code, null).take(15) }
+                    }
+                    languages.forEach { lang ->
+                        tasks += async { repository.getDiscoverStations(null, lang).take(15) }
+                    }
+                    if (countries.isNotEmpty() && languages.isNotEmpty()) {
+                        countries.take(2).forEach { code ->
+                            languages.take(2).forEach { lang ->
+                                tasks += async { repository.getDiscoverStations(code, lang).take(8) }
+                            }
                         }
                     }
+                    tasks.awaitAll().flatten()
                 }
             }
-            
-            _stations.value = allStations.distinctBy { it.stationuuid }.shuffled()
+
+            _stations.value = allStations.distinctBy { it.stationuuid }
             _isLoading.value = false
             _currentFeed.value = "GLOBAL"
         }
     }
 
-    private var searchJob: kotlinx.coroutines.Job? = null
+    private var searchJob: Job? = null
 
     fun fetchNetwork(name: String) {
         searchJob?.cancel()
         searchJob = viewModelScope.launch {
-            kotlinx.coroutines.delay(400) // Standard robust debounce
+            delay(350)
             _isLoading.value = true
             _stations.value = repository.searchNetworks(name)
             _isLoading.value = false
@@ -359,17 +371,14 @@ class RadioViewModel @Inject constructor(
     }
 
     fun fetchByGenre(tag: String) {
-        viewModelScope.launch {
+        discoverJob?.cancel()
+        discoverJob = viewModelScope.launch {
             _isLoading.value = true
             _stations.value = repository.getByGenre(tag)
             _isLoading.value = false
         }
     }
 
-    /**
-     * Called from Activity (not ViewModel) to start the service safely.
-     * Returns the intent to start — Activity calls startService() with Activity context.
-     */
     fun buildPlayIntent(station: Station): Intent {
         val url = station.url_resolved?.takeIf { it.isNotBlank() } ?: station.url
         return Intent(context, RadioService::class.java).apply {
@@ -383,7 +392,6 @@ class RadioViewModel @Inject constructor(
 
     fun selectStation(station: Station): Boolean {
         if (_currentStation.value?.stationuuid == station.stationuuid) {
-            // Same station — send toggle via normal startService
             context.startService(
                 Intent(context, RadioService::class.java).apply {
                     action = RadioService.ACTION_TOGGLE
@@ -392,11 +400,7 @@ class RadioViewModel @Inject constructor(
             return false
         }
         _currentStation.value = station
-        _playerMode.value = PlayerMode.RADIO
-        // Stop TV if playing
-        _isTVPlaying.value = false
         startDurationTracker()
-        // Playback is started by MainActivity via startForegroundService with Activity context
         return true
     }
 
@@ -438,7 +442,7 @@ class RadioViewModel @Inject constructor(
         if (idx != -1) {
             val nextS = list[(idx + 1) % list.size]
             _currentStation.value = nextS
-            androidx.core.content.ContextCompat.startForegroundService(context, buildPlayIntent(nextS))
+            ContextCompat.startForegroundService(context, buildPlayIntent(nextS))
         }
     }
 
@@ -448,14 +452,14 @@ class RadioViewModel @Inject constructor(
         if (list.isEmpty()) return
         val idx = list.indexOfFirst { it.stationuuid == curr.stationuuid }
         if (idx != -1) {
-            val prevIdx = if (idx - 1 < 0) list.size - 1 else idx - 1
-            val prevS = list[prevIdx]
+            val prevS = list[(idx - 1 + list.size) % list.size]
             _currentStation.value = prevS
-            androidx.core.content.ContextCompat.startForegroundService(context, buildPlayIntent(prevS))
+            ContextCompat.startForegroundService(context, buildPlayIntent(prevS))
         }
     }
 
     private fun saveFavorites() {
-        prefs.edit().putString("favorite_stations", gson.toJson(_favoriteStations.value)).apply()
+        val json = gson.toJson(_favoriteStations.value)
+        prefs.edit().putString("favorite_stations", json).apply()
     }
 }

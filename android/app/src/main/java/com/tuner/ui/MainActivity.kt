@@ -1,4 +1,3 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package com.tuner.ui
 
 import android.Manifest
@@ -13,44 +12,36 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.LiveTv
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import coil.Coil
 import coil.ImageLoader
-import coil.compose.AsyncImage
 import coil.decode.SvgDecoder
 import com.tuner.ui.theme.*
 import com.tuner.viewmodel.RadioViewModel
@@ -59,11 +50,8 @@ import dagger.hilt.android.AndroidEntryPoint
 sealed class Screen {
     object Home : Screen()
     object Library : Screen()
-    object Extra : Screen()
     object Settings : Screen()
 }
-
-private val EaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -113,17 +101,15 @@ fun TunerApp(
 ) {
     var currentScreen by remember { mutableStateOf<Screen>(Screen.Home) }
     var isFullScreenPlayerOpen by remember { mutableStateOf(false) }
+    var showAudioOutputSheet by remember { mutableStateOf(false) }
+
     val currentStation by viewModel.currentStation.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
     val audioOutput by viewModel.audioOutput.collectAsState()
+    val audioDevices by viewModel.audioDevices.collectAsState()
     val updateAvailableUrl by viewModel.updateAvailableUrl.collectAsState()
-    val playerMode by viewModel.playerMode.collectAsState()
-    val currentTVChannel by viewModel.currentTVChannel.collectAsState()
-    val isTVPlaying by viewModel.isTVPlaying.collectAsState()
-    val tvChannels by viewModel.tvChannels.collectAsState()
 
-    var isFullScreenTVOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val isWideScreen = LocalConfiguration.current.screenWidthDp >= 720
 
@@ -172,7 +158,7 @@ fun TunerApp(
         }
 
         Row(modifier = Modifier.fillMaxSize()) {
-            // Wide-screen navigation rail (tablets / foldables / landscape)
+            // Wide-screen navigation rail
             if (isWideScreen) {
                 Surface(
                     color = BgDeepest,
@@ -189,21 +175,15 @@ fun TunerApp(
                     ) {
                         NavItem(
                             selected = currentScreen is Screen.Home,
-                            icon = Icons.Outlined.Explore,
+                            icon = TunerIcons.Compass,
                             label = "Discover",
                             onClick = { currentScreen = Screen.Home }
                         )
                         NavItem(
                             selected = currentScreen is Screen.Library,
-                            icon = Icons.AutoMirrored.Outlined.List,
+                            icon = TunerIcons.Bookmark,
                             label = "Library",
                             onClick = { currentScreen = Screen.Library }
-                        )
-                        NavItem(
-                            selected = currentScreen is Screen.Extra,
-                            icon = Icons.Outlined.LiveTv,
-                            label = "TV",
-                            onClick = { currentScreen = Screen.Extra }
                         )
                     }
                 }
@@ -217,30 +197,37 @@ fun TunerApp(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(BgDeepest)
                             .navigationBarsPadding()
                     ) {
-                        // Mini player bar
+                        // Floating Mini Player
                         AnimatedVisibility(
-                            visible = (playerMode != RadioViewModel.PlayerMode.NONE) && !isFullScreenPlayerOpen && !isFullScreenTVOpen,
-                            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(220, easing = EaseOut)) + fadeIn(tween(180)),
-                            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(180, easing = EaseOut)) + fadeOut(tween(140))
+                            visible = currentStation != null && !isFullScreenPlayerOpen,
+                            enter = slideInVertically(
+                                initialOffsetY = { it / 2 },
+                                animationSpec = tween(200, easing = TunerEaseOut)
+                            ) + fadeIn(tween(160)),
+                            exit = slideOutVertically(
+                                targetOffsetY = { it / 2 },
+                                animationSpec = tween(160, easing = TunerEaseOut)
+                            ) + fadeOut(tween(120))
                         ) {
-                            Column {
-                                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-                                FloatingMiniPlayer(
-                                    mode = playerMode,
-                                    station = currentStation,
-                                    tvChannel = currentTVChannel,
-                                    isPlaying = if (playerMode == RadioViewModel.PlayerMode.TV) isTVPlaying else isPlaying,
-                                    onExpand = {
-                                        if (playerMode == RadioViewModel.PlayerMode.TV) isFullScreenTVOpen = true
-                                        else isFullScreenPlayerOpen = true
-                                    },
-                                    onClose = {
-                                        if (playerMode == RadioViewModel.PlayerMode.TV) viewModel.stopTV()
-                                    }
-                                )
+                            currentStation?.let { station ->
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                ) {
+                                    PlayerBar(
+                                        station = station,
+                                        isPlaying = isPlaying,
+                                        isFavorite = favorites.contains(station.stationuuid),
+                                        audioOutput = audioOutput,
+                                        onPlayPause = { viewModel.togglePlayPause() },
+                                        onToggleFavorite = { viewModel.toggleFavorite(station.stationuuid) },
+                                        onOpenAudioOutput = { showAudioOutputSheet = true },
+                                        onExpand = { isFullScreenPlayerOpen = true }
+                                    )
+                                }
                             }
                         }
 
@@ -249,27 +236,22 @@ fun TunerApp(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(60.dp),
+                                    .height(60.dp)
+                                    .background(BgDeepest),
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 NavItem(
                                     selected = currentScreen is Screen.Home,
-                                    icon = Icons.Outlined.Explore,
+                                    icon = TunerIcons.Compass,
                                     label = "Discover",
                                     onClick = { currentScreen = Screen.Home }
                                 )
                                 NavItem(
                                     selected = currentScreen is Screen.Library,
-                                    icon = Icons.AutoMirrored.Outlined.List,
+                                    icon = TunerIcons.Bookmark,
                                     label = "Library",
                                     onClick = { currentScreen = Screen.Library }
-                                )
-                                NavItem(
-                                    selected = currentScreen is Screen.Extra,
-                                    icon = Icons.Outlined.LiveTv,
-                                    label = "TV",
-                                    onClick = { currentScreen = Screen.Extra }
                                 )
                             }
                         }
@@ -280,7 +262,7 @@ fun TunerApp(
                     AnimatedContent(
                         targetState = currentScreen,
                         transitionSpec = {
-                            fadeIn(tween(180, easing = EaseOut)) togetherWith fadeOut(tween(120, easing = EaseOut))
+                            fadeIn(tween(160, easing = TunerEaseOut)) togetherWith fadeOut(tween(110, easing = TunerEaseOut))
                         },
                         label = "screen_transition"
                     ) { screen ->
@@ -306,24 +288,17 @@ fun TunerApp(
                                     }
                                 }
                             )
-                            is Screen.Extra -> ExtraScreen(
-                                viewModel = viewModel,
-                                onPlayChannel = { channel ->
-                                    viewModel.selectTVChannel(channel)
-                                    isFullScreenTVOpen = true
-                                }
-                            )
                         }
                     }
                 }
             }
         }
 
-        // Fullscreen radio player
+        // Fullscreen TikTok + Apple Music / Spotify inspired Player
         AnimatedVisibility(
             visible = isFullScreenPlayerOpen && currentStation != null,
-            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(260, easing = EaseOut)) + fadeIn(tween(200)),
-            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(200, easing = EaseOut)) + fadeOut(tween(150)),
+            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(240, easing = TunerEaseOut)) + fadeIn(tween(180)),
+            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(180, easing = TunerEaseOut)) + fadeOut(tween(140)),
             modifier = Modifier.fillMaxSize()
         ) {
             currentStation?.let { station ->
@@ -338,6 +313,7 @@ fun TunerApp(
                     sessionDuration = sessionDuration,
                     onPlayPause = { viewModel.togglePlayPause() },
                     onToggleFavorite = { uuid -> viewModel.toggleFavorite(uuid) },
+                    onOpenAudioOutput = { showAudioOutputSheet = true },
                     onMinimize = { isFullScreenPlayerOpen = false },
                     onStationSelected = { s ->
                         if (viewModel.selectStation(s)) {
@@ -348,25 +324,25 @@ fun TunerApp(
             }
         }
 
-        // Fullscreen TV player
-        AnimatedVisibility(
-            visible = isFullScreenTVOpen && currentTVChannel != null,
-            enter = slideInVertically(initialOffsetY = { it }, animationSpec = tween(260, easing = EaseOut)) + fadeIn(tween(200)),
-            exit = slideOutVertically(targetOffsetY = { it }, animationSpec = tween(200, easing = EaseOut)) + fadeOut(tween(150))
-        ) {
-            currentTVChannel?.let { channel ->
-                FullScreenTVPlayer(
-                    channels = tvChannels,
-                    initialIndex = tvChannels.indexOf(channel).coerceAtLeast(0),
-                    onClose = { isFullScreenTVOpen = false }
-                )
-            }
+        if (showAudioOutputSheet) {
+            AudioOutputSheet(
+                devices = audioDevices,
+                onRefresh = { viewModel.updateAudioOutput() },
+                onDismiss = { showAudioOutputSheet = false }
+            )
         }
     }
 }
 
 @Composable
 fun NavItem(selected: Boolean, icon: ImageVector, label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = tween(130, easing = TunerEaseOut),
+        label = "nav_scale"
+    )
     val tint = if (selected) AccentPrimary else TextMuted
     val textColor = if (selected) TextPrimary else TextMuted
 
@@ -374,13 +350,14 @@ fun NavItem(selected: Boolean, icon: ImageVector, label: String, onClick: () -> 
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
         modifier = Modifier
+            .scale(scale)
             .clip(RoundedCornerShape(8.dp))
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interaction,
                 indication = null,
                 onClick = onClick
             )
-            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .padding(horizontal = 20.dp, vertical = 6.dp)
     ) {
         Icon(
             imageVector = icon,
@@ -388,82 +365,12 @@ fun NavItem(selected: Boolean, icon: ImageVector, label: String, onClick: () -> 
             tint = tint,
             modifier = Modifier.size(20.dp)
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             text = label,
             color = textColor,
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal
         )
-    }
-}
-
-@Composable
-fun FloatingMiniPlayer(
-    mode: RadioViewModel.PlayerMode,
-    station: com.tuner.model.Station?,
-    tvChannel: com.tuner.model.TVChannel?,
-    isPlaying: Boolean,
-    onExpand: () -> Unit,
-    onClose: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .background(BgDeepest)
-            .clickable(onClick = onExpand)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        val thumbnail = if (mode == RadioViewModel.PlayerMode.TV) tvChannel?.thumbnail else station?.favicon
-        val title = if (mode == RadioViewModel.PlayerMode.TV) tvChannel?.name else station?.name
-
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(BgSurface)
-        ) {
-            if (mode == RadioViewModel.PlayerMode.TV && tvChannel != null) {
-                TVPlayerView(channel = tvChannel, isPlaying = isPlaying)
-            } else {
-                AsyncImage(
-                    model = thumbnail,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-        }
-
-        Spacer(Modifier.width(12.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title ?: "Station",
-                color = TextPrimary,
-                fontWeight = FontWeight.Medium,
-                fontSize = 14.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (isPlaying) {
-                    Box(modifier = Modifier.size(6.dp).background(AccentPrimary, CircleShape))
-                }
-                Text(
-                    text = if (mode == RadioViewModel.PlayerMode.TV) "Live TV" else if (isPlaying) "Live" else "Paused",
-                    color = if (isPlaying) AccentPrimary else TextMuted,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        if (mode == RadioViewModel.PlayerMode.TV) {
-            IconButton(onClick = onClose) {
-                Icon(Icons.Outlined.Close, contentDescription = "Close", tint = TextSecondary, modifier = Modifier.size(20.dp))
-            }
-        }
     }
 }

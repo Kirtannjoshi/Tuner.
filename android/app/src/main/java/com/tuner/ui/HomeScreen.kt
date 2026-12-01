@@ -14,11 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,6 +56,8 @@ fun HomeScreen(
     val currentStation by viewModel.currentStation.collectAsState()
     val favorites by viewModel.favorites.collectAsState()
     val currentFeed by viewModel.currentFeed.collectAsState()
+    val preferredCountries by viewModel.preferredCountry.collectAsState()
+    val preferredLanguages by viewModel.preferredLanguage.collectAsState()
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedNetwork by remember { mutableStateOf<String?>(null) }
@@ -74,23 +71,41 @@ fun HomeScreen(
                             model = "file:///android_asset/logo.svg",
                             contentDescription = "Tuner",
                             contentScale = ContentScale.Fit,
-                            modifier = Modifier.height(24.dp)
+                            modifier = Modifier.height(22.dp)
                         )
                     },
                     actions = {
                         val hasUpdate by viewModel.hasUpdateBadge.collectAsState()
-                        IconButton(onClick = onNavigateSettings) {
+                        val hasFilters = preferredCountries.isNotEmpty() || preferredLanguages.isNotEmpty()
+                        if (hasFilters) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = BgSurface,
+                                border = BorderStroke(1.dp, Hairline),
+                                modifier = Modifier
+                                    .padding(end = 4.dp)
+                                    .clickable(onClick = onNavigateSettings)
+                            ) {
+                                Text(
+                                    text = (preferredCountries + preferredLanguages).take(2).joinToString(" · "),
+                                    color = TextSecondary,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        TactileIconButton(onClick = onNavigateSettings, size = 40.dp) {
                             Box {
                                 Icon(
-                                    Icons.Outlined.Settings,
+                                    imageVector = TunerIcons.Sliders,
                                     contentDescription = "Settings",
                                     tint = TextSecondary,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(20.dp)
                                 )
                                 if (hasUpdate) {
                                     Box(
                                         modifier = Modifier
-                                            .size(8.dp)
+                                            .size(7.dp)
                                             .align(Alignment.TopEnd)
                                             .background(AccentPrimary, CircleShape)
                                             .border(1.5.dp, BgBase, CircleShape)
@@ -119,10 +134,10 @@ fun HomeScreen(
                             modifier = Modifier.padding(horizontal = 12.dp)
                         ) {
                             Icon(
-                                Icons.Outlined.Search,
+                                imageVector = TunerIcons.Search,
                                 contentDescription = null,
                                 tint = TextMuted,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(10.dp))
                             BasicTextField(
@@ -170,7 +185,7 @@ fun HomeScreen(
                 .padding(padding)
         ) {
             // Feed selector
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = { "feed_bar" }) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -213,11 +228,11 @@ fun HomeScreen(
             }
 
             // Network filter chips
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = { "network_bar" }) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(NETWORK_FILTERS) { network ->
+                    items(NETWORK_FILTERS, key = { it.name }) { network ->
                         val isSelected = selectedNetwork == network.name
                         Surface(
                             shape = RoundedCornerShape(8.dp),
@@ -251,7 +266,7 @@ fun HomeScreen(
             }
 
             // Section title
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(span = { GridItemSpan(maxLineSpan) }, contentType = { "section_header" }) {
                 Text(
                     text = selectedNetwork ?: if (searchQuery.isNotBlank()) "Search results" else "Stations",
                     color = TextPrimary,
@@ -263,9 +278,9 @@ fun HomeScreen(
 
             // Station grid
             if (isLoading) {
-                items(8) { SkeletonCard() }
+                items(8, contentType = { "skeleton" }) { SkeletonCard() }
             } else {
-                items(stations, key = { it.stationuuid }) { station ->
+                items(stations, key = { it.stationuuid }, contentType = { "station" }) { station ->
                     StationCard(
                         station = station,
                         isActive = currentStation?.stationuuid == station.stationuuid,
@@ -312,6 +327,14 @@ fun StationCard(
     onToggleFavorite: () -> Unit
 ) {
     val context = LocalContext.current
+    val imageRequest = remember(station.favicon) {
+        ImageRequest.Builder(context)
+            .data(station.favicon)
+            .size(128)
+            .crossfade(false)
+            .build()
+    }
+
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (isActive) BgRaised else BgSurface,
@@ -334,10 +357,7 @@ fun StationCard(
                 verticalAlignment = Alignment.Top
             ) {
                 AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(station.favicon)
-                        .crossfade(true)
-                        .build(),
+                    model = imageRequest,
                     contentDescription = station.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -345,16 +365,8 @@ fun StationCard(
                         .clip(RoundedCornerShape(8.dp))
                         .background(BgRaised)
                 )
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        contentDescription = "Favorite",
-                        tint = if (isFavorite) AccentPrimary else TextMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
+                TactileIconButton(onClick = onToggleFavorite, size = 32.dp) {
+                    AnimatedHeartIcon(isFavorite = isFavorite, size = 18.dp, inactiveTint = TextMuted)
                 }
             }
             Column {
@@ -374,7 +386,9 @@ fun StationCard(
                     if (isActive) {
                         Box(modifier = Modifier.size(6.dp).background(AccentPrimary, CircleShape))
                     }
-                    val tag = station.tags?.split(",")?.firstOrNull()?.trim()?.replaceFirstChar { it.uppercase() }
+                    val tag = remember(station.tags) {
+                        station.tags?.split(",")?.firstOrNull()?.trim()?.replaceFirstChar { it.uppercase() }
+                    }
                     val code = station.countrycode?.takeIf { it.isNotBlank() } ?: "INTL"
                     Text(
                         text = if (tag.isNullOrEmpty()) code else "$code · $tag",
